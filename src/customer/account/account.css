@@ -1,0 +1,174 @@
+/* UI FIX v2 — loaded after src/styles.css. Preserve original storefront scale.
+   Explicit px values avoid inheriting an oversized rem scale. */
+.mw-account {
+  --acc-green:var(--brand,#245b43); --acc-text:#26372f; --acc-line:#e1e8df;
+  color:var(--acc-text); font-size:14px; line-height:1.55;
+  width:100%; max-width:1120px; min-width:0; margin:0 auto; padding:24px 0 40px;
+}
+.mw-account * {box-sizing:border-box;}
+.mw-account h1,.mw-account h2,.mw-account p {margin:0;overflow-wrap:anywhere;}
+.mw-account h1 {font-size:24px;line-height:1.25;font-weight:700;}
+.mw-account h2 {font-size:17px;line-height:1.4;font-weight:700;}
+.account-heading {display:grid;gap:4px;margin-bottom:18px;}
+.account-heading p,.account-muted {color:#647367;font-size:13px;}
+.account-layout,.account-content,.account-form,.auth-panel,.account-profile-grid {display:grid;gap:14px;min-width:0;align-content:start;}
+.account-panel {background:#fff;border:1px solid var(--acc-line);border-radius:14px;padding:16px;min-width:0;}
+.account-sidebar {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-self:start;padding:10px;}
+.account-sidebar nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;}
+.account-sidebar nav a,.account-logout {display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 9px;border-radius:8px;font-size:12px;line-height:1.4;color:inherit;text-decoration:none;}
+.account-sidebar nav a svg,.account-logout svg {flex-shrink:0;}
+.account-sidebar nav a span {flex:1;min-width:0;overflow-wrap:anywhere;}
+.account-sidebar nav a.active {background:#eaf1e8;color:var(--acc-green);font-weight:700;}
+.account-sidebar nav a:hover {background:#f1f5ee;}
+.account-chevron {display:none;}
+.account-logout {background:none;border:0;border-top:1px solid var(--acc-line);border-radius:0;color:#a3423c;cursor:pointer;}
+.account-section-head {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.account-profile-details {margin:0;display:grid;gap:0;}
+.account-profile-details div {padding:11px 0;border-top:1px solid #eef1eb;min-width:0;}
+.account-profile-details dt {font-size:12px;color:#66766b;}
+.account-profile-details dd {margin:4px 0 0;font-size:14px;overflow-wrap:anywhere;font-weight:500;}
+.account-reward {background:#245b43;color:white;border-radius:14px;padding:17px;display:grid;gap:10px;align-content:start;min-width:0;}
+.account-reward-top {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;}
+.account-tier {border:1px solid #c5d8c5;border-radius:20px;padding:3px 9px;font-weight:600;}
+.account-reward strong {font-size:26px;line-height:1.2;}
+.account-reward strong small {font-size:13px;font-weight:500;color:inherit;}
+.account-reward progress {width:100%;height:6px;accent-color:#e5c985;}
+.account-reward p {font-size:12px;}
+.account-reward a {display:inline-flex;align-items:center;gap:4px;color:#fff;font-size:12px;text-decoration:underline;text-underline-offset:3px;min-height:32px;}
+.auth-page {max-width:420px;padding-top:32px;}
+.auth-panel {width:100%;max-width:380px;margin:0 auto;padding:22px;gap:14px;}
+.auth-panel h1,.auth-description {text-align:center;}
+.auth-description {font-size:13px;color:#647367;}
+.auth-avatar {margin:0 auto;display:grid;place-items:center;width:48px;height:48px;background:#eaf1e8;color:#245b43;border-radius:50%;}
+.auth-links {display:flex;flex-direction:column;gap:8px;text-align:center;font-size:13px;}
+.auth-links a {color:#245b43;text-decoration:underline;text-underline-offset:3px;min-height:28px;}
+.mw-account label {display:grid;gap:6px;margin:0;font-weight:600;font-size:13px;min-width:0;}
+.mw-account input:not([type=checkbox]),.mw-account textarea,.mw-account select {min-width:0;width:100%;min-height:42px;border:1px solid #d4dfd3;border-radius:8px;padding:9px 11px;font-family:inherit;font-size:14px;line-height:1.4;background:#fff;color:#26372f;}
+.mw-account input[readonly] {background:#f4f6f2;color:#657268;}
+.mw-account textarea {min-height:90px;resize:vertical;}
+.mw-account .account-check {display:flex;align-items:flex-start;gap:8px;font-weight:400;}
+.account-primary,.account-secondary,.account-icon-button {font-family:inherit;font-size:13px;font-weight:600;min-height:44px;border:1px solid #245b43;border-radius:8px;padding:8px 12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.account-primary {background:#245b43;color:white;}
+.account-secondary {background:white;color:#245b43;}
+.account-icon-button {width:44px;height:44px;flex:0 0 44px;padding:0;border:0;background:transparent;color:#245b43;}
+.account-icon-button:hover {background:#eaf1e8;}
+.mw-account :focus-visible,.account-favorite-button:focus-visible,.favorite-login-dialog :focus-visible,.header-account:focus-visible {outline:2px solid #347c60;outline-offset:2px;}
+.mw-account .account-error {color:#a12929;font-size:12px;}.mw-account .account-success {color:#245b43;font-size:12px;}
+.account-address {display:grid;gap:5px;border-top:1px solid var(--acc-line);padding:12px 0;overflow-wrap:anywhere;font-size:13px;}
+.account-actions {display:flex;flex-wrap:wrap;gap:5px;align-items:center;}
+.account-favorites {display:grid;gap:10px;margin-top:12px;}
+.account-favorites article {display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;border-bottom:1px solid var(--acc-line);padding:10px 0;}
+.account-favorites img {width:64px;height:64px;object-fit:cover;border-radius:8px;}
+.account-content .feature-page {width:100%;max-width:100%;padding:0;min-width:0;margin:0;}
+.account-content .feature-page .page-kicker {margin:0 0 12px;}
+.account-content .feature-page .page-kicker h1 {font-size:20px;}
+.account-content .feature-page .feature-card {padding:16px;}
+.account-content .tra-cuu-page {gap:14px;}
+/* Product cards: single bottom add button; actions aligned together. */
+.product-card-bottom {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;}
+.product-card-bottom > b {min-width:0;overflow-wrap:anywhere;}
+.product-card-actions {display:flex;align-items:center;gap:2px;margin-left:auto;flex-shrink:0;}
+.account-favorite-button {display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px;border:0;box-shadow:none;background:transparent;color:#245b43;border-radius:50%;padding:0;cursor:pointer;flex-shrink:0;}
+.account-favorite-button:hover {background:#eff4ed;}
+.account-favorite-button[aria-pressed=true] {color:#b54d58;}
+.product-card-actions .add-button {width:44px;height:44px;min-width:44px;flex-shrink:0;}
+.favorite-error {font-size:11px;color:#a12929;}
+/* Native dialog: browser handles focus trapping and Escape. */
+.favorite-login-dialog {position:fixed;inset:0;margin:auto;width:min(360px,calc(100% - 32px));max-width:100%;padding:0;border:1px solid #dce5dc;border-radius:16px;background:#fff;color:#26372f;box-shadow:0 18px 60px #20362a33;}
+.favorite-login-dialog::backdrop {background:#152b2190;}
+.favorite-login-content {position:relative;display:grid;gap:12px;padding:24px;text-align:center;font-size:13px;line-height:1.5;}
+.favorite-login-content h2 {margin:0;font-size:18px;}.favorite-login-content p {margin:0;color:#647367;}
+.favorite-close {position:absolute;right:5px;top:5px;}
+/* Header: compact icon controls, short branch display. */
+.site-header .header-actions {min-width:0;gap:8px;}
+.site-header .header-cart,.site-header .header-account {position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;padding:0;border-radius:50%;text-decoration:none;}
+.site-header .header-account {color:#245b43;background:#fff;border:1px solid #dce5dc;}
+.site-header .header-account.active {background:#eaf1e8;border-color:#245b43;}
+.site-header .header-cart b {position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;font-size:10px;}
+.site-header .branch-trigger {min-width:0;max-width:190px;font-size:12px;}
+.site-header .branch-trigger svg {flex-shrink:0;}
+@media(min-width:768px){.mw-account{padding:32px 0 52px;}.account-panel{padding:20px;}.account-sidebar{padding:10px;}.mw-account h1{font-size:27px;}.auth-panel{padding:24px;}.account-profile-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start;}}
+@media(min-width:1024px){.account-layout{grid-template-columns:220px minmax(0,1fr);gap:20px;}.account-sidebar nav{grid-template-columns:1fr;}.account-sidebar nav a{font-size:13px;}.account-chevron{display:block;}.account-sidebar{position:sticky;top:94px;}.site-header .header-inner{grid-template-columns:minmax(0,1fr) auto auto;gap:24px;}}
+@media(min-width:801px) and (max-width:1023px){.site-header .header-inner{grid-template-columns:minmax(0,1fr) auto auto;gap:14px;}.site-header .desktop-nav{gap:14px;}.site-header .branch-trigger{max-width:140px;}}
+@media(max-width:700px){.site-header .header-account{display:none;}.site-header .branch-trigger{max-width:clamp(90px,32vw,145px);font-size:11px;}.site-header .header-actions{gap:6px;}.mw-account input:not([type=checkbox]),.mw-account textarea,.mw-account select{font-size:16px;}.auth-page{padding-top:22px;}}
+@media(max-width:380px){.account-sidebar nav{grid-template-columns:1fr;}.account-favorites article{grid-template-columns:56px minmax(0,1fr);}.account-favorites img{width:56px;height:56px;}.product-card-actions{gap:0;}.product-card-bottom{row-gap:0;}.auth-panel{padding:16px;}}
+@media(prefers-reduced-motion:reduce){.mw-account *,.favorite-login-dialog *{scroll-behavior:auto;transition:none;}}
+
+/* UI FIX v3 — compact forms and neutral history; scoped so the storefront is unchanged. */
+.mw-account {font-size:12px;line-height:1.55;}
+.mw-account h1 {font-size:22px;}
+.mw-account h2 {font-size:15px;}
+.mw-account .account-heading p,.mw-account .account-muted {font-size:12px;}
+.mw-account .account-panel {padding:14px;}
+.mw-account .account-sidebar {padding:9px;}
+.mw-account .account-sidebar nav a,.mw-account .account-logout {font-size:12px;}
+.mw-account .account-form {gap:10px;}
+.mw-account .account-profile-details dd {font-size:13px;}
+.mw-account .account-profile-details dt {font-size:11px;}
+.mw-account .account-profile-details div {padding:9px 0;}
+.mw-account label {font-size:11px;gap:5px;}
+.mw-account input:not([type=checkbox]),.mw-account textarea,.mw-account select {font-size:12px;font-weight:400;min-height:38px;padding:8px 10px;}
+.mw-account textarea {min-height:66px;}
+.mw-account .account-primary,.mw-account .account-secondary {font-size:12px;min-height:40px;padding:7px 12px;}
+.mw-account .account-icon-button {width:40px;height:40px;min-height:40px;flex-basis:40px;}
+.mw-account .auth-panel {padding:18px;gap:11px;}
+.mw-account .auth-links,.mw-account .auth-description {font-size:12px;}
+.mw-account .auth-register-link {font-weight:700;}
+.account-addresses-v3 {display:grid;gap:12px;min-width:0;}
+.account-addresses-v3 .account-address {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 0;font-size:12px;}
+.address-copy {min-width:0;display:grid;gap:3px;overflow-wrap:anywhere;}
+.address-title {display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.address-default {font-size:10px;font-weight:600;padding:2px 7px;border-radius:12px;background:#eaf1e8;color:#245b43;}
+.address-default-action {border:0;background:none;color:#245b43;font-size:11px;font-weight:600;min-height:40px;padding:0 6px;cursor:pointer;}
+.address-actions {justify-content:flex-start;flex-wrap:wrap;}
+.mw-account .address-delete {color:#a3423c;}
+.address-empty {padding:12px 0 2px;}
+.address-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;}
+.address-form-actions {display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;}
+.account-content .feature-page .account-points-card {background:#fff;border:1px solid var(--acc-line,#e1e8df);border-radius:14px;box-shadow:none;padding:14px;}
+.account-content .account-points-card .tra-cuu-point-history {margin:0;padding:0;border:0;}
+.account-content .account-points-card .feature-heading-row {margin:0 0 4px;gap:8px;align-items:center;}
+.account-content .account-points-card h3 {font-size:15px;line-height:1.4;}
+.account-content .account-points-card .tra-cuu-point-row {padding:9px 0;border-bottom:1px solid #edf1eb;}
+.account-content .account-points-card .tra-cuu-point-row:last-child {border-bottom:0;}
+@media(min-width:768px){.mw-account h1{font-size:24px;}.mw-account .account-panel{padding:16px;}.mw-account .account-sidebar{padding:9px;}.account-addresses-v3 .account-address{grid-template-columns:minmax(0,1fr) auto;align-items:center;}.address-actions{justify-content:flex-end;}.address-fields{grid-template-columns:repeat(2,minmax(0,1fr));}.address-full{grid-column:1/-1;}.account-content .feature-page .account-points-card{padding:16px;}}
+@media(max-width:700px){.mw-account .account-primary,.mw-account .account-secondary,.mw-account .address-default-action{min-height:44px;}.mw-account .account-icon-button{width:44px;height:44px;min-height:44px;flex-basis:44px;}.mw-account input:not([type=checkbox]),.mw-account select{min-height:42px;}}
+/* iOS Safari zooms text fields below 16px; preserve legibility while keeping other elements compact. */
+@supports(-webkit-touch-callout:none){@media(max-width:700px){.mw-account input:not([type=checkbox]),.mw-account textarea,.mw-account select{font-size:16px;}}}
+
+/* UI FIX v4 — scoped, mobile-first. No global font changes. */
+.checkout-address-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:11px;color:#647367;}
+.checkout-address-trigger{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;min-height:44px;border:0;border-radius:8px;color:#245b43;background:#eaf1e8;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;}
+.checkout-address-dialog{position:fixed;inset:0;margin:auto;width:min(480px,calc(100% - 24px));max-width:100%;max-height:calc(100dvh - 24px);padding:0;overflow:auto;border:1px solid #e1e8df;border-radius:14px;background:#fff;color:#26372f;box-shadow:0 12px 45px #20362a33;font-family:inherit;font-size:12px;line-height:1.5;}
+.checkout-address-dialog::backdrop{background:#152b2177;}
+.checkout-address-body{padding:16px;display:grid;gap:10px;min-width:0;}
+.checkout-address-body header{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.checkout-address-body h2{font-size:16px;margin:0;line-height:1.4;}
+.checkout-address-close{background:transparent;border:0;color:#245b43;display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;cursor:pointer;}
+.checkout-address-list,.checkout-address-new{display:grid;gap:8px;min-width:0;}
+.checkout-address-option{display:flex;align-items:flex-start;text-align:left;gap:8px;min-width:0;width:100%;padding:12px;border:1px solid #e1e8df;border-radius:9px;background:#fff;color:inherit;font:inherit;cursor:pointer;}
+.checkout-address-option.selected{background:#f1f6ef;border-color:#245b43;}
+.checkout-address-option>svg{flex-shrink:0;color:#245b43;}
+.checkout-address-option>span{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere;}
+.checkout-address-option b{font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.checkout-address-default{font-size:10px;color:#245b43;background:#eaf1e8;border-radius:12px;padding:2px 6px;}
+.checkout-address-muted{color:#647367;margin:0;}
+.checkout-address-new label{display:grid;gap:4px;font-size:11px;font-weight:600;margin:0;}
+.checkout-address-new input:not([type=checkbox]),.checkout-address-new textarea{box-sizing:border-box;min-width:0;width:100%;border:1px solid #d4dfd3;border-radius:8px;padding:9px 10px;font:inherit;font-size:13px;font-weight:400;background:white;color:inherit;min-height:42px;}
+.checkout-address-new .checkout-address-check{display:flex;align-items:center;gap:8px;min-height:44px;}
+.checkout-address-primary,.checkout-address-secondary{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #245b43;border-radius:8px;font-family:inherit;font-size:12px;font-weight:600;min-height:44px;padding:8px 12px;cursor:pointer;}
+.checkout-address-primary{background:#245b43;color:#fff;}.checkout-address-secondary{background:white;color:#245b43;}
+.checkout-address-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;}
+.checkout-address-error{color:#a12929;font-size:12px;margin:0;}
+.checkout-address-dialog :focus-visible,.checkout-address-trigger:focus-visible{outline:2px solid #347c60;outline-offset:2px;}
+/* Native progress: explicitly style both engines, rather than rely only on accent-color. */
+.mw-account .account-reward progress{appearance:none;-webkit-appearance:none;width:100%;height:5px;display:block;border:0;border-radius:999px;background:#ffffff4d;overflow:hidden;color:#fff;accent-color:#fff;}
+.mw-account .account-reward progress::-webkit-progress-bar{background:#ffffff4d;border-radius:999px;}
+.mw-account .account-reward progress::-webkit-progress-value{background:#fff;border-radius:999px;}
+.mw-account .account-reward progress::-moz-progress-bar{background:#fff;border-radius:999px;}
+/* Two columns even at 320px: short labels, 44px minimum tap target. */
+.account-nav-mobile{display:inline;}.account-nav-desktop{display:none;}
+@media(max-width:1023px){.mw-account .account-sidebar nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}.mw-account .account-sidebar nav a{min-height:44px;padding:6px 8px;gap:6px;font-size:11px;}.mw-account .account-sidebar nav a .account-nav-mobile{flex:1;min-width:0;}.mw-account .account-sidebar{gap:5px;}.mw-account .account-logout{min-height:44px;padding:5px 8px;font-size:11px;}}
+@media(min-width:1024px){.account-nav-mobile{display:none;}.account-nav-desktop{display:inline;}}
+@media(max-width:600px){.checkout-address-dialog{inset:auto 0 0;margin:0 auto;width:100%;max-height:calc(100dvh - 12px);border-radius:14px 14px 0 0;}.checkout-address-body{padding-bottom:calc(16px + env(safe-area-inset-bottom));}}
+@supports(-webkit-touch-callout:none){@media(max-width:700px){.checkout-address-new input:not([type=checkbox]),.checkout-address-new textarea{font-size:16px;}}}

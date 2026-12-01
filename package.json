@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "sync:management": "node scripts/sync-management.mjs",
+    "predev": "npm run sync:management",
+    "prebuild": "npm run sync:management"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",

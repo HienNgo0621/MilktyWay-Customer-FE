@@ -30,6 +30,7 @@ type Props = {
     onAdvanceOrderStatus: (orderId: string) => Order | null;
 
     demoMode: boolean;
+    accountPhone?: string; // D02: verified demo session supplied by protected account layout
 };
 
 type OrderTab = "PROCESSING" | "COMPLETED" | "CANCELLED";
@@ -115,13 +116,14 @@ export default function TraCuuPage({
     onRequestAction,
     onAdvanceOrderStatus,
     demoMode,
+    accountPhone,
 }: Props) {
     const [phone, setPhone] = useState("");
 
     const [otpRequested, setOtpRequested] = useState(false);
 
     // Chỉ có giá trị sau khi OTP đúng.
-    const [verifiedPhone, setVerifiedPhone] = useState("");
+    const [verifiedPhone, setVerifiedPhone] = useState(accountPhone ?? "");
 
     const [activeTab, setActiveTab] = useState<OrderTab>("PROCESSING");
 
@@ -257,19 +259,7 @@ export default function TraCuuPage({
             return;
         }
 
-        if (requestType === "CANCEL") {
-            const createdAt = new Date(selectedOrder.createdAt).getTime();
-
-            const elapsed = Date.now() - createdAt;
-            const fiveMinutes = 5 * 60 * 1000;
-
-            if (!Number.isFinite(createdAt) || elapsed < 0 || elapsed > fiveMinutes) {
-                setMessage(
-                    "Yêu cầu hủy chỉ được gửi trong vòng 5 phút kể từ khi đặt hàng.",
-                );
-                return;
-            }
-        }
+        // UI FIX v4: canRequestAction already checks pre-preparation status.
 
         const updatedOrder = onRequestAction(
             selectedOrder.id,
@@ -330,7 +320,7 @@ export default function TraCuuPage({
 
     return (
         <section className="feature-page tra-cuu-page">
-            <div className="page-kicker">
+            {!accountPhone && <div className="page-kicker">
                 <span className="eyebrow">MILKTYWAY LOOKUP CENTER</span>
 
                 <h1>Tra cứu thông tin</h1>
@@ -339,10 +329,10 @@ export default function TraCuuPage({
                     Tra cứu lịch sử mua hàng, theo dõi đơn hàng và kiểm tra điểm thưởng
                     hội viên.
                 </p>
-            </div>
+            </div>}
 
-            {/* FORM NHẬP SĐT */}
-            <form
+            {/* D02: signed-in account reuses the result UI without another OTP. */}
+            {!accountPhone && <form
                 className="feature-card tra-cuu-search-form"
                 onSubmit={handleLookup}
             >
@@ -372,7 +362,7 @@ export default function TraCuuPage({
                 <button type="submit" className="btn btn-primary">
                     Tra cứu
                 </button>
-            </form>
+            </form>}
 
             {message && !selectedOrder && <p className="form-feedback">{message}</p>}
 
@@ -395,7 +385,9 @@ export default function TraCuuPage({
           ==================================== */}
 
                     {member && memberTierProgress && (
-                        <section className="feature-card tra-cuu-member-card">                            <div className="feature-heading-row">
+                        <section className={`feature-card tra-cuu-member-card${accountPhone ? " account-points-card" : ""}`}>
+                            {!accountPhone && <>
+                            <div className="feature-heading-row">
                             <div>
                                 <span className="eyebrow">MEMBERSHIP ACCOUNT</span>
 
@@ -488,6 +480,7 @@ export default function TraCuuPage({
                                 )}
                             </div>
 
+                            </>}
                             <div className="tra-cuu-point-history">
                                 <div className="feature-heading-row">
                                     <h3>Lịch sử điểm gần đây</h3>
@@ -575,7 +568,7 @@ export default function TraCuuPage({
 
                                     <p>
                                         {customerOrders.length === 0
-                                            ? "Số điện thoại này chưa có đơn hàng trong dữ liệu demo."
+                                            ? "Chưa có đơn hàng liên kết với số điện thoại này."
                                             : "Các đơn hàng thuộc trạng thái này sẽ xuất hiện tại đây."}
                                     </p>
                                 </div>
@@ -852,7 +845,7 @@ export default function TraCuuPage({
                                 </button>
 
                                 <p className="form-feedback">
-                                    Yêu cầu hủy chỉ được gửi trong vòng 5 phút kể từ khi đặt. Cửa
+                                    Bạn có thể yêu cầu hủy trước khi đơn được chuyển sang pha chế. Cửa
                                     hàng cần xác nhận trước khi đơn thực sự chuyển sang Đã hủy.
                                 </p>
                             </form>

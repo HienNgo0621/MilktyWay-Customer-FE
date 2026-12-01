@@ -1,3 +1,5 @@
+// D06–D08: catalog and membership policy from Management snapshot.
+import {management,tierFromPoints,tierProgress} from './services/policy';
 export type Category = "milk-tea" | "fruit-tea" | "seasonal" | "combo";
 export type Product = {
   id: number;
@@ -22,6 +24,7 @@ export type Branch = {
 export type CartItem = {
   id: string;
   productId: number;
+  sku?: string; // D08: stable cross-system identifier
   name: string;
   image: string;
   detail: string;
@@ -102,6 +105,9 @@ export type MemberProfile = {
   points: number;
   tier: MemberTier;
   joinedAt: string;
+  // UI FIX v3: optional registration metadata; old persisted profiles remain compatible.
+  registrationAddress?: string;
+  consentAt?: string;
 
   pointHistory?: MemberPointTransaction[];
 };
@@ -114,6 +120,8 @@ export type Order = {
   address: string;
   note: string;
   branchName: string;
+  branchId?: string; // D09: canonical CNxx ID for new orders
+  customerId?: string;
   items: CartItem[];
   subtotal: number;
   discount: number;
@@ -131,7 +139,7 @@ export type Order = {
   complaints: OrderComplaint[];
 };
 
-export const products: Product[] = [
+export const legacyProducts: Product[] = [
   {
     id: 1,
     sku: "TS01",
@@ -294,32 +302,13 @@ export const products: Product[] = [
   },
 ];
 
-export const branches: Branch[] = [
-  {
-    id: "q1",
-    name: "MilktyWay – Quận 1",
-    area: "Quận 1",
-    address: "Khu vực trung tâm Quận 1, TP. Hồ Chí Minh",
-    open: true,
-    unavailable: [3, 8],
-  },
-  {
-    id: "q3",
-    name: "MilktyWay – Quận 3",
-    area: "Quận 3",
-    address: "Khu vực Lê Văn Sỹ, Quận 3, TP. Hồ Chí Minh",
-    open: true,
-    unavailable: [1, 6],
-  },
-  {
-    id: "bt",
-    name: "MilktyWay – Bình Thạnh",
-    area: "Bình Thạnh",
-    address: "Khu vực Bình Thạnh, TP. Hồ Chí Minh",
-    open: true,
-    unavailable: [7, 12],
-  },
-];
+// D08: Use Management SKU and prices. Retain original visual assets, never invent combos.
+export const products: Product[] = management.products.map(p => {
+  const old = legacyProducts.find(x => x.sku === p.sku);
+  return {...p,category:p.category as Category,image:old?.image ?? '/milktyway-placeholder.svg',description:old?.description ?? p.name,badge:old?.badge,allowLarge:true};
+});
+// D07: status of source seed is active; this is not live opening/stock information.
+export const branches: Branch[] = management.branches.map(([id,name,area,address]) => ({id:String(id),name:'MilktyWay – '+name,area:String(area),address:String(address)+', TP. Hồ Chí Minh',open:true,unavailable:products.filter(p=>p.stock<=0).map(p=>p.id)}));
 export const categoryLabels: Record<Category | "all", string> = {
   all: "Tất cả",
   "milk-tea": "Trà sữa",
@@ -333,12 +322,7 @@ export const money = (value: number) =>
     currency: "VND",
     maximumFractionDigits: 0,
   }).format(value);
-export const availableAt = (branch: Branch | null, productId: number) => {
-  if (!branch) return false;
-  const ingredients =
-    productId === 101 ? [1] : productId === 102 ? [7] : [productId];
-  return ingredients.every((id) => !branch.unavailable.includes(id));
-};
+export const availableAt = (branch: Branch | null, productId: number) => !!branch?.open && products.some(p=>p.id===productId && p.stock>0) && !branch.unavailable.includes(productId);
 
 export const demoMembers: MemberProfile[] = [
   {
@@ -415,7 +399,7 @@ export const demoMembers: MemberProfile[] = [
 ];
 
 export const memberTierLabels: Record<MemberTier, string> = {
-  BRONZE: "Đồng",
+  BRONZE: "Thành viên",
   SILVER: "Bạc",
   GOLD: "Vàng",
   VIP: "VIP",
@@ -426,7 +410,7 @@ export const memberTierLabels: Record<MemberTier, string> = {
 // Quy tắc xếp hạng theo tổng điểm tích lũy.
 // =====================================================
 
-export type RankedMemberTier = Exclude<MemberTier, "VIP">;
+export type RankedMemberTier = MemberTier;
 
 export type MemberTierProgress = {
   currentTier: RankedMemberTier;
@@ -438,57 +422,6 @@ export type MemberTierProgress = {
 };
 
 // Xác định hạng hiện tại từ tổng điểm.
-export function getMemberTierFromPoints(points: number): RankedMemberTier {
-  const safePoints = Number.isFinite(points)
-    ? Math.max(0, Math.floor(points))
-    : 0;
+export function getMemberTierFromPoints(points:number): RankedMemberTier { return tierFromPoints(points); }
 
-  if (safePoints >= 300) {
-    return "GOLD";
-  }
-
-  if (safePoints >= 100) {
-    return "SILVER";
-  }
-
-  return "BRONZE";
-}
-
-// Tính số điểm còn thiếu để lên hạng tiếp theo.
-export function getMemberTierProgress(points: number): MemberTierProgress {
-  const safePoints = Number.isFinite(points)
-    ? Math.max(0, Math.floor(points))
-    : 0;
-
-  const currentTier = getMemberTierFromPoints(safePoints);
-
-  // Gold là hạng cao nhất.
-  if (currentTier === "GOLD") {
-    return {
-      currentTier: "GOLD",
-      nextTier: null,
-      pointsNeeded: 0,
-      targetPoints: 300,
-      progressPercent: 100,
-      isMaxTier: true,
-    };
-  }
-
-  // Đồng cần đạt 100 điểm để lên Bạc.
-  // Bạc cần đạt 300 điểm để lên Vàng.
-  const nextTier = currentTier === "BRONZE" ? "SILVER" : "GOLD";
-
-  const targetPoints = currentTier === "BRONZE" ? 100 : 300;
-
-  return {
-    currentTier,
-    nextTier,
-    pointsNeeded: Math.max(0, targetPoints - safePoints),
-    targetPoints,
-    progressPercent: Math.min(
-      100,
-      Math.round((safePoints / targetPoints) * 100),
-    ),
-    isMaxTier: false,
-  };
-}
+export function getMemberTierProgress(points:number): MemberTierProgress { return tierProgress(points); }
