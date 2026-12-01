@@ -1,0 +1,248 @@
+{
+  "source": "Management source snapshot 2c251c9fcab0a554611718bdd7a7aa5ef06efcd7",
+  "branches": [
+    [
+      "CN01",
+      "Bến Nghé",
+      "Quận 1",
+      "12 Nguyễn Huệ",
+      3
+    ],
+    [
+      "CN02",
+      "Bàn Cờ",
+      "Quận 3",
+      "45 Nguyễn Đình Chiểu",
+      2
+    ],
+    [
+      "CN03",
+      "Chợ Lớn",
+      "Quận 5",
+      "18 Trần Hưng Đạo",
+      2
+    ],
+    [
+      "CN04",
+      "Tân Hưng",
+      "Quận 7",
+      "88 Nguyễn Thị Thập",
+      2
+    ],
+    [
+      "CN05",
+      "Hàng Xanh",
+      "Bình Thạnh",
+      "20 Xô Viết Nghệ Tĩnh",
+      3
+    ],
+    [
+      "CN06",
+      "Làng Đại Học",
+      "Thủ Đức",
+      "Đường Võ Trường Toản",
+      2
+    ],
+    [
+      "CN07",
+      "Bảy Hiền",
+      "Tân Bình",
+      "100 Cách Mạng Tháng 8",
+      2
+    ],
+    [
+      "CN08",
+      "Cityland",
+      "Gò Vấp",
+      "Khu Cityland",
+      2
+    ],
+    [
+      "CN09",
+      "Phan Xích Long",
+      "Phú Nhuận",
+      "50 Phan Xích Long",
+      2
+    ],
+    [
+      "CN10",
+      "Bắc Hải",
+      "Quận 10",
+      "12 Bắc Hải",
+      2
+    ],
+    [
+      "CN11",
+      "Lãnh Binh Thăng",
+      "Quận 11",
+      "30 Lãnh Binh Thăng",
+      2
+    ],
+    [
+      "CN12",
+      "Kênh Nước Đen",
+      "Tân Phú",
+      "Khu Kênh Nước Đen",
+      1
+    ]
+  ],
+  "products": [
+    {
+      "id": 1,
+      "sku": "TS01",
+      "name": "Trà sữa trân châu",
+      "price": 39000,
+      "stock": 45,
+      "category": "milk-tea"
+    },
+    {
+      "id": 2,
+      "sku": "TS02",
+      "name": "Trà sữa ô long",
+      "price": 39000,
+      "stock": 35,
+      "category": "milk-tea"
+    },
+    {
+      "id": 3,
+      "sku": "TS03",
+      "name": "Trà sữa matcha",
+      "price": 45000,
+      "stock": 30,
+      "category": "milk-tea"
+    },
+    {
+      "id": 4,
+      "sku": "TS04",
+      "name": "Trà sữa khoai môn",
+      "price": 42000,
+      "stock": 28,
+      "category": "milk-tea"
+    },
+    {
+      "id": 5,
+      "sku": "TS05",
+      "name": "Trà sữa chocolate",
+      "price": 42000,
+      "stock": 32,
+      "category": "milk-tea"
+    },
+    {
+      "id": 6,
+      "sku": "TS06",
+      "name": "Trà sữa đường đen",
+      "price": 45000,
+      "stock": 25,
+      "category": "milk-tea"
+    },
+    {
+      "id": 7,
+      "sku": "TT01",
+      "name": "Trà đào",
+      "price": 35000,
+      "stock": 40,
+      "category": "fruit-tea"
+    },
+    {
+      "id": 8,
+      "sku": "TT02",
+      "name": "Trà vải",
+      "price": 35000,
+      "stock": 36,
+      "category": "fruit-tea"
+    },
+    {
+      "id": 9,
+      "sku": "TT03",
+      "name": "Trà chanh dây",
+      "price": 35000,
+      "stock": 30,
+      "category": "fruit-tea"
+    },
+    {
+      "id": 10,
+      "sku": "TT04",
+      "name": "Trà xoài",
+      "price": 39000,
+      "stock": 24,
+      "category": "fruit-tea"
+    },
+    {
+      "id": 11,
+      "sku": "MM01",
+      "name": "Trà dâu hibiscus",
+      "price": 42000,
+      "stock": 18,
+      "category": "seasonal"
+    },
+    {
+      "id": 12,
+      "sku": "MM02",
+      "name": "Trà sen nhãn",
+      "price": 45000,
+      "stock": 20,
+      "category": "seasonal"
+    }
+  ],
+  "size": {
+    "M": 0,
+    "L": 6000
+  },
+  "toppings": [
+    {
+      "id": "pearl",
+      "name": "Trân châu hoàng kim",
+      "price": 5000
+    },
+    {
+      "id": "pudding",
+      "name": "Pudding trứng",
+      "price": 7000
+    },
+    {
+      "id": "cheese",
+      "name": "Kem phô mai",
+      "price": 10000
+    },
+    {
+      "id": "aloe",
+      "name": "Thạch nha đam",
+      "price": 5000
+    }
+  ],
+  "sugar": [
+    "0%",
+    "30%",
+    "50%",
+    "70%",
+    "100%"
+  ],
+  "ice": [
+    "Không đá",
+    "Ít đá",
+    "Vừa đá",
+    "Bình thường"
+  ],
+  "tiers": {
+    "member": {
+      "minPoints": 0,
+      "flat": 2000,
+      "percent": 0
+    },
+    "silver": {
+      "minPoints": 200,
+      "flat": 5000,
+      "percent": 0
+    },
+    "gold": {
+      "minPoints": 500,
+      "flat": 0,
+      "percent": 5
+    },
+    "vip": {
+      "minPoints": 1000,
+      "flat": 0,
+      "percent": 10
+    }
+  }
+}

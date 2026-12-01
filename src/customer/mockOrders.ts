@@ -8,7 +8,7 @@ import type {
   PaymentStatus,
 } from "./data";
 
-import { products } from "./data";
+import { legacyProducts as products } from "./data"; // preserve historical demo order snapshots
 
 // =====================================================
 // MOCK ORDER TYPES

@@ -1,3 +1,8 @@
+// D01–D15: incremental Customer-only upgrade; demo and API contract kept separate.
+import {AccountProvider,useAccount} from './account/AccountContext';
+import {AccountLogin,AccountLayout,AccountOverview,AccountProfile,AccountAddresses,AccountFavorites,FavoriteButton,AccountComplaint} from './account/AccountPages';
+import {getSession} from './account/accountStore';
+import {memberDiscount,unitPrice as getUnitPrice,TOPPINGS,SUGAR,ICE,normalizePhone} from './services/policy';
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import PaymentQrModal, { type PaymentSession } from "./PaymentQrModal";
@@ -77,6 +82,7 @@ import {
   type MemberProfile,
 } from "./data";
 import TraCuuPage from "./TraCuuPage";
+import CheckoutDeliveryFields from "./checkout/CheckoutDeliveryFields";
 import FAQsPage from "./FAQs";
 import { ComplaintPage } from "./CustomerPages";
 
@@ -87,30 +93,7 @@ type Totals = {
   total: number;
 };
 
-// Mức giảm giá theo hạng hội viên.
-const MEMBER_TIER_DISCOUNTS: Record<
-  MemberProfile["tier"],
-  number
-> = {
-  BRONZE: 3000,
-  SILVER: 4000,
-  GOLD: 6000,
-
-  // VIP là hạng cũ, tạm áp dụng mức ưu đãi cao nhất.
-  VIP: 6000,
-};
-
-// Lấy mức giảm theo hạng thành viên.
-const getMemberDiscount = (
-  member: MemberProfile | null,
-): number => {
-  if (!member) {
-    return 0;
-  }
-
-  return MEMBER_TIER_DISCOUNTS[member.tier];
-};
-
+// D06: direct membership discount follows Management; no voucher/campaign.
 // Tính toàn bộ hóa đơn.
 const getTotals = (
   items: CartItem[],
@@ -125,7 +108,7 @@ const getTotals = (
   // 2. Giảm trực tiếp theo hạng hội viên.
   // Không giảm vượt quá giá trị sản phẩm.
   const loyalty = Math.min(
-    getMemberDiscount(member),
+    memberDiscount(subtotal, member?.tier ?? null),
     subtotal,
   );
 
@@ -172,44 +155,20 @@ const paymentLabels: Record<Order["paymentStatus"], string> = {
 function App() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [branch, setBranch] = useState<Branch | null>(() =>
-    readStore("MilktyWay-branch", null),
-  );
-  const [members, setMembers] = useState<MemberProfile[]>(() => {
-    const savedMembers = readStore<MemberProfile[]>("MilktyWay-members", []);
-
-    // demoMembers là danh sách hội viên hợp lệ duy nhất.
-    // localStorage chỉ được dùng để khôi phục điểm và lịch sử
-    // của các hội viên đã có sẵn trong mock data.
-
-    return demoMembers.map((mockMember) => {
-      const savedMember = savedMembers.find(
-        (member) =>
-          member.phone.replace(/\D/g, "") ===
-          mockMember.phone.replace(/\D/g, ""),
-      );
-
-      const mergedMember: MemberProfile = savedMember
-        ? {
-          ...mockMember,
-          ...savedMember,
-
-          pointHistory:
-            savedMember.pointHistory ??
-            mockMember.pointHistory ??
-            [],
-        }
-        : mockMember;
-
-      return {
-        ...mergedMember,
-        tier: getMemberTierFromPoints(mergedMember.points),
-      };
-    });
-  });
-  const [cart, setCart] = useState<CartItem[]>(() =>
-    readStore("MilktyWay-cart", []),
-  );
+  // D07: restore canonical branch; old regional IDs are explicit migration assumptions.
+  const [branch,setBranch] = useState<Branch|null>(()=>{const previous=readStore<Branch|null>('MilktyWay-branch',null);const aliases:Record<string,string>={q1:'CN01',q3:'CN02',bt:'CN05'};return branches.find(b=>b.id===(aliases[previous?.id??'']??previous?.id))??null;});
+  // D02: keep newly registered demo members after reload; preserve original seed members.
+  const [members,setMembers]=useState<MemberProfile[]>(()=>{const saved=readStore<MemberProfile[]>('MilktyWay-members',[]);const rows=new Map<string,MemberProfile>();for(const m of [...demoMembers,...(Array.isArray(saved)?saved:[])]){const phone=normalizePhone(m.phone);if(phone)rows.set(phone,{...m,phone,tier:getMemberTierFromPoints(m.points)});}return [...rows.values()];});
+  const [accountPhone,setAccountPhone]=useState(getSession);
+  const saveAccountProfile=(member:MemberProfile)=>{
+    const phone=normalizePhone(member.phone);if(!phone)throw Error('SĐT không hợp lệ');
+    const existing=members.find(m=>normalizePhone(m.phone)===phone);
+    if(existing&&existing.id!==member.id)throw Error('SĐT đã tồn tại');
+    const next=existing?members.map(m=>m.id===member.id?{...m,name:member.name,email:member.email}:m):[...members,member];
+    localStorage.setItem('MilktyWay-members',JSON.stringify(next));setMembers(next);
+  };
+  // Old cart is retained at the legacy key; new prices/options require re-selection.
+  const [cart,setCart]=useState<CartItem[]>(()=>readStore('MilktyWay-cart-v4',[]));
   const [orders, setOrders] = useState<Order[]>(() => loadOrders());
   const [lastOrder, setLastOrder] = useState<Order | null>(() =>
     readStore("MilktyWay-last-order", null),
@@ -257,15 +216,7 @@ function App() {
 
     return updatedOrder;
   };
-  const [memberPhone, setMemberPhone] = useState(() =>
-    readStore("MilktyWay-member-phone", ""),
-  );
-  useEffect(() => {
-    localStorage.setItem("MilktyWay-members", JSON.stringify(members));
-  }, [members]);
-  useEffect(() => {
-    localStorage.setItem("MilktyWay-member-phone", JSON.stringify(memberPhone));
-  }, [memberPhone]);
+  useEffect(()=>{localStorage.setItem('MilktyWay-members',JSON.stringify(members));},[members]);
   const [productToEdit, setProductToEdit] = useState<Product | null>(null);
   const [editingItem, setEditingItem] = useState<CartItem | null>(null);
   const [branchOpen, setBranchOpen] = useState(false);
@@ -286,7 +237,7 @@ function App() {
     localStorage.setItem("MilktyWay-branch", JSON.stringify(branch));
   }, [branch]);
   useEffect(() => {
-    localStorage.setItem("MilktyWay-cart", JSON.stringify(cart));
+    localStorage.setItem("MilktyWay-cart-v4", JSON.stringify(cart));
   }, [cart]);
   useEffect(() => {
     const saved = saveOrders(orders);
@@ -342,6 +293,7 @@ function App() {
   }, [toast]);
   useEffect(() => {
     setBranchOpen(false);
+    window.scrollTo({top:0,left:0,behavior:"instant"});
   }, [location.pathname]);
 
   const selectedItems = useMemo(
@@ -353,13 +305,8 @@ function App() {
     (sum, item) => sum + item.quantity,
     0,
   );
-  const normalizedMemberPhone = memberPhone.replace(/\D/g, "");
-
-  const matchedMember =
-    members.find(
-      (item) => item.phone.replace(/\D/g, "") === normalizedMemberPhone,
-    ) ?? null;
-
+  // D02/D03: only signed-in demo account receives membership discount; guest checkout remains open.
+  const matchedMember=accountPhone?members.find(m=>normalizePhone(m.phone)===accountPhone)??null:null;
   const totals = getTotals(
     selectedItems,
     matchedMember,
@@ -375,6 +322,7 @@ function App() {
   };
 
   const chooseBranch = (next: Branch) => {
+    if(!next.open){setToast("Chi nhánh tạm ngừng phục vụ.");return;}
     if (branch && branch.id !== next.id && cart.length) {
       const confirmed = window.confirm(
         "Đổi chi nhánh sẽ xóa giỏ hàng hiện tại vì mỗi chi nhánh có tình trạng món riêng. Bạn có muốn tiếp tục?",
@@ -399,11 +347,10 @@ function App() {
       setToast("Món hiện không có tại chi nhánh đã chọn.");
       return;
     }
-    const toppingCost = toppings.reduce(
-      (sum, topping) => sum + (topping === "Trân châu đen" ? 5000 : 7000),
-      0,
-    );
-    const unitPrice = product.price + (size === "L" ? 6000 : 0) + toppingCost;
+    // D08: one pricing function for dialog, cart, and checkout.
+    let unitPrice:number;
+    try{unitPrice=getUnitPrice(product.price,size,toppings);}catch{setToast('Tùy chọn món không hợp lệ.');return;}
+    if(!SUGAR.includes(sugar)||!ICE.includes(ice)||!Number.isInteger(quantity)||quantity<1||quantity>20){setToast('Tùy chọn hoặc số lượng không hợp lệ.');return;}
     const detail =
       product.category === "combo"
         ? `Combo · ${sugar} đường · ${ice}`
@@ -433,6 +380,7 @@ function App() {
         {
           id: uid(),
           productId: product.id,
+          sku: product.sku,
           name: product.name,
           image: product.image,
           detail,
@@ -494,6 +442,9 @@ function App() {
         return;
       }
 
+      // D08/D09: reject stale options/prices before creating a local demo order.
+      const stale=selectedItems.some(item=>{const p=products.find(x=>x.sku===item.sku&&x.id===item.productId);try{return !p||!availableAt(branch,p.id)||item.unitPrice!==getUnitPrice(p.price,item.size,item.toppings)||!SUGAR.includes(item.sugar)||!ICE.includes(item.ice);}catch{return true;}});
+      if(stale){setToast('Giá hoặc Menu đã thay đổi. Vui lòng chọn lại món trong giỏ.');return;}
       const data = new FormData(form);
       const now = new Date().toISOString();
 
@@ -510,6 +461,8 @@ function App() {
         note: String(data.get("note") || "").trim(),
 
         branchName: branch.name,
+        branchId: branch.id,
+        customerId: matchedMember?.id,
 
         items: selectedItems.map((item) => ({ ...item })),
 
@@ -567,7 +520,7 @@ function App() {
       // ==========================================
 
       const next: Order = {
-        id: `IV-${Date.now().toString().slice(-8)}`,
+        id: `IV-${uid()}`,
         createdAt: now,
 
         ...orderValues,
@@ -715,29 +668,11 @@ function App() {
         targetOrder.status === "CONFIRMED";
 
       if (!canRequest) {
-        setToast("Đơn hàng đã quá thời hạn đổi hoặc hủy.");
+        setToast("Đơn hàng đã chuyển sang pha chế hoặc không còn đủ điều kiện đổi/hủy.");
         return null;
       }
 
-      if (type === "CANCEL") {
-        const createdTime = new Date(targetOrder.createdAt).getTime();
-
-        const elapsed = Date.now() - createdTime;
-
-        const fiveMinutes = 5 * 60 * 1000;
-
-        if (
-          !Number.isFinite(createdTime) ||
-          elapsed < 0 ||
-          elapsed > fiveMinutes
-        ) {
-          setToast(
-            "Yêu cầu hủy chỉ được gửi trong vòng 5 phút kể từ khi đặt hàng.",
-          );
-
-          return null;
-        }
-      }
+      // UI FIX v4: cancellation is based on order status, not elapsed time.
 
       // Không cho gửi nhiều yêu cầu khi yêu cầu trước
       // vẫn đang chờ cửa hàng xử lý.
@@ -803,7 +738,7 @@ function App() {
   };
 
   const settleMemberPoints = (order: Order) => {
-    if (!order.memberPhone) return;
+    if (!order.memberPhone || order.status!=="COMPLETED" || order.paymentStatus!=="PAID") return;
 
     const phone = order.memberPhone.replace(/\D/g, "");
 
@@ -967,7 +902,8 @@ function App() {
       const targetOrder = ordersRef.current.find(
         (order) =>
           order.id === orderId &&
-          order.phone.replace(/\s/g, "") === phone.replace(/\s/g, ""),
+          normalizePhone(order.phone) === normalizePhone(phone) &&
+          (!accountPhone || normalizePhone(order.phone) === accountPhone || normalizePhone(order.memberPhone ?? "") === accountPhone),
       );
 
       if (!targetOrder) {
@@ -999,6 +935,7 @@ function App() {
     : null;
 
   return (
+    <AccountProvider members={members} onSave={saveAccountProfile} phone={accountPhone} setPhone={phone=>{if(phone!==accountPhone){setLastOrder(null);setRetryPaymentOrderId(null);setPaymentSession(null);}setAccountPhone(phone);}}>
     <div className="app-shell">
       <div className="announcement">
         <Sparkles size={13} /> Trà ngon mỗi ngày · Miễn phí giao hàng cho đơn từ
@@ -1064,8 +1001,6 @@ function App() {
                 items={selectedItems}
                 count={selectedCount}
                 totals={totals}
-                memberPhone={memberPhone}
-                onMemberPhone={setMemberPhone}
                 matchedMember={matchedMember}
                 paymentMethod={paymentMethod}
                 onPaymentMethod={setPaymentMethod}
@@ -1084,17 +1019,30 @@ function App() {
               />
             }
           />
+          {/* D02/D05/D11/D12: account module; reuse lookup details instead of duplicate order UI. */}
+          <Route path="/login" element={<AccountLogin key="login" members={members}/>}/>
+          {/* UI FIX v3: explicit registration screen, same verified phone workflow. */}
+          <Route path="/register" element={<AccountLogin key="register" members={members} registration/>}/>
+          <Route path="/account" element={<AccountLayout><AccountProfile key={accountPhone}/></AccountLayout>}/>
+          <Route path="/account/profile" element={<Navigate to="/account" replace/>}/>
+          <Route path="/account/addresses" element={<AccountLayout><AccountAddresses key={accountPhone}/></AccountLayout>}/>
+          <Route path="/account/favorites" element={<AccountLayout><AccountFavorites onPick={openProduct}/></AccountLayout>}/>
+          <Route path="/account/orders" element={<AccountLayout><TraCuuPage key={accountPhone} accountPhone={accountPhone} orders={orders} members={members} onRequestAction={requestOrderAction} onAdvanceOrderStatus={advanceOrderStatus} demoMode={false}/></AccountLayout>}/>
+          <Route path="/account/membership" element={<Navigate to="/account/orders" replace/>}/>
+          {/* UI FIX v2: compact account navigation; nested support and complaints. */}
+          <Route path="/account/support" element={<AccountLayout><FAQsPage inAccount/></AccountLayout>}/>
+          <Route path="/account/complaints" element={<AccountLayout><AccountComplaint key={accountPhone} orders={orders} onCreateComplaint={createComplaint}/></AccountLayout>}/>
           {/* FAQ */}
           <Route
             path="/faqs"
-            element={<FAQsPage />}
+            element={matchedMember ? <Navigate to="/account/support" replace/> : <FAQsPage />}
           />
 
           {/* TRANG TRA CỨU TÍCH HỢP */}
           <Route
             path="/tra-cuu"
             element={
-              <TraCuuPage
+              matchedMember ? <Navigate to="/account/orders" replace/> : <TraCuuPage
                 orders={orders}
                 members={members}
                 onRequestAction={requestOrderAction}
@@ -1145,7 +1093,7 @@ function App() {
           <Route
             path="/complaints"
             element={
-              <ComplaintPage
+              matchedMember ? <Navigate to="/account/complaints" replace/> : <ComplaintPage
                 orders={orders}
                 onCreateComplaint={createComplaint}
               />
@@ -1210,6 +1158,7 @@ function App() {
         />
       )}
     </div>
+    </AccountProvider>
   );
 }
 
@@ -1223,6 +1172,8 @@ function Header({
   branch: Branch | null;
   onBranch: () => void;
 }) {
+  const account = useAccount();
+  const branchLabel = branch?.name.replace(/^milkty\s*way\s*[–—-]?\s*/i, "") || "Chọn chi nhánh";
   return (
     <header className="site-header">
       <div className="header-inner">
@@ -1246,13 +1197,9 @@ function Header({
             Trang chủ
           </NavLink>
 
-          <NavLink to="/menu">
-            Thực đơn
-          </NavLink>
+          <NavLink to="/menu">Thực đơn</NavLink>
 
-          <NavLink to="/tra-cuu">
-            Tra cứu
-          </NavLink>
+          {!account.member && <NavLink to="/tra-cuu">Tra cứu</NavLink>}
         </nav>
 
         {/* Thao tác bên phải */}
@@ -1262,11 +1209,13 @@ function Header({
             className="branch-trigger"
             type="button"
             onClick={onBranch}
+            title={branchLabel}
+            aria-label={`Chi nhánh: ${branchLabel}`}
           >
             <MapPin size={16} />
 
             <span>
-              {branch?.name ?? "Chọn chi nhánh"}
+              {branchLabel}
             </span>
 
             <ChevronDown size={15} />
@@ -1279,23 +1228,13 @@ function Header({
           >
             <ShoppingBag size={19} />
 
-            <span>Giỏ hàng</span>
 
             {count > 0 && <b>{count}</b>}
           </Link>
 
 
-          <Link
-            to="/faqs"
-            className="header-help"
-            aria-label="Help - Câu hỏi thường gặp"
-            title="Câu hỏi thường gặp"
-          >
-            <CircleHelp size={19} />
-            <span>Help</span>
-          </Link>
-
-
+          {/* UI FIX v2: replace text account tab and Help with one compact account icon. */}
+          <NavLink to="/account" className="header-account" aria-label="Tài khoản" title={account.member?.name ?? "Tài khoản"}><UserRound size={21}/></NavLink>
         </div>
       </div>
     </header>
@@ -1306,8 +1245,8 @@ function BottomNav({ count }: { count: number }) {
   const items = [
     { to: "/", label: "Trang chủ", icon: Home, end: true },
     { to: "/menu", label: "Thực đơn", icon: Coffee },
-    { to: "/tra-cuu", label: "Tra cứu", icon: Search },
     { to: "/cart", label: "Giỏ hàng", icon: ShoppingBag, count },
+    { to: "/account", label: "Tài khoản", icon: UserRound },
   ]; return (
     <nav className="mobile-bottom-nav" aria-label="Điều hướng trên điện thoại">
       {items.map((item) => (
@@ -1419,7 +1358,7 @@ function Footer() {
             <Link to="/menu">Trà sữa</Link>
             <Link to="/menu">Trà trái cây</Link>
             <Link to="/menu">Thức uống theo mùa</Link>
-            <Link to="/menu">Combo</Link>
+
           </section>
 
           {/* Cột 3 */}
@@ -1503,7 +1442,7 @@ function HomePage({
           </p>
           <div className="hero-actions">
             <Link to="/menu" className="btn btn-primary">
-              Khám phá thực đơn <ArrowRight size={17} />
+              Khám phá Menu <ArrowRight size={17} />
             </Link>
             <button className="btn btn-soft" onClick={onChooseBranch}>
               <MapPin size={16} />
@@ -1553,7 +1492,7 @@ function HomePage({
             theo đúng gu của bạn.
           </p>
           <Link to="/menu" className="text-link">
-            Xem thực đơn <ArrowRight size={16} />
+            Xem Menu <ArrowRight size={16} />
           </Link>
         </div>
       </section>
@@ -1580,24 +1519,6 @@ function HomePage({
               />
             ))}
         </div>
-      </section>
-      <section className="combo-banner">
-        <div>
-          <span className="eyebrow">SHARE THE JOY</span>
-          <h2>
-            Đi cùng nhau,
-            <br />
-            vui gấp đôi.
-          </h2>
-          <p>Combo dành cho những cuộc hẹn dễ thương.</p>
-          <Link to="/menu" className="btn btn-primary">
-            Chọn combo <ArrowRight size={16} />
-          </Link>
-        </div>
-        <img
-          src="https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=900&q=85"
-          alt="Hai ly đồ uống tươi mát"
-        />
       </section>
     </>
   );
@@ -1647,7 +1568,7 @@ function MenuPage({
           <div>
             <b>Chọn chi nhánh trước khi đặt món</b>
             <span>
-              Thực đơn và tình trạng món có thể khác nhau theo cửa hàng.
+              Menu và tình trạng món có thể khác nhau theo cửa hàng.
             </span>
           </div>
           <button
@@ -1687,7 +1608,7 @@ function MenuPage({
         </label>
       </div>
       <div className="category-chips" aria-label="Danh mục sản phẩm">
-        {(Object.keys(categoryLabels) as Array<Category | "all">).map((key) => (
+        {(Object.keys(categoryLabels) as Array<Category | "all">).filter(key=>key==="all"||products.some(p=>p.category===key)).map((key) => (
           <button
             key={key}
             className={category === key ? "chip active" : "chip"}
@@ -1765,9 +1686,6 @@ function ProductCard({
         {unavailable && (
           <span className="unavailable-overlay">Tạm hết tại chi nhánh</span>
         )}
-        <span className="quick-add">
-          <Plus size={19} />
-        </span>
       </button>
       <div className="product-info">
         <span className="product-category">
@@ -1783,6 +1701,8 @@ function ProductCard({
         <p className="product-description">{product.description}</p>
         <div className="product-card-bottom">
           <b>{money(product.price)}</b>
+          <div className="product-card-actions">
+          <FavoriteButton product={product}/>
           <button
             className="add-button"
             disabled={unavailable || !branch}
@@ -1791,6 +1711,7 @@ function ProductCard({
           >
             <Plus size={17} />
           </button>
+          </div>
         </div>
       </div>
     </article>
@@ -1836,7 +1757,7 @@ function BranchDialog({
           </button>
         </div>
         <p className="dialog-desc">
-          Chọn cửa hàng để xem thực đơn và tình trạng món phù hợp.
+          Chọn cửa hàng để xem Menu và tình trạng món phù hợp.
         </p>
         <label className="search-box dialog-search">
           <Search size={17} />
@@ -1851,6 +1772,7 @@ function BranchDialog({
             <button
               key={branch.id}
               className={`branch-option${current?.id === branch.id ? " selected" : ""}`}
+              disabled={!branch.open}
               onClick={() => onChoose(branch)}
             >
               <span className="branch-pin">
@@ -1901,14 +1823,11 @@ function ProductDialog({
   ) => void;
 }) {
   const [size, setSize] = useState(initial?.size ?? "M");
-  const [sugar, setSugar] = useState(initial?.sugar ?? "50%");
-  const [ice, setIce] = useState(initial?.ice ?? "Vừa đá");
-  const [toppings, setToppings] = useState<string[]>(initial?.toppings ?? []);
+  const [sugar, setSugar] = useState(initial?.sugar && SUGAR.includes(initial.sugar)?initial.sugar:(SUGAR.includes("50%")?"50%":SUGAR[0]));
+  const [ice, setIce] = useState(initial?.ice && ICE.includes(initial.ice) ? initial.ice : (ICE.includes("Vừa đá")?"Vừa đá":ICE[0]));
+  const [toppings, setToppings] = useState<string[]>((initial?.toppings ?? []).filter(t=>TOPPINGS.some(x=>x.name===t)));
   const [quantity, setQuantity] = useState(initial?.quantity ?? 1);
-  const price =
-    product.price +
-    (size === "L" ? 6000 : 0) +
-    toppings.reduce((sum, t) => sum + (t === "Trân châu đen" ? 5000 : 7000), 0);
+  const price=getUnitPrice(product.price,size,toppings);
   const toggle = (value: string) =>
     setToppings((old) =>
       old.includes(value) ? old.filter((x) => x !== value) : [...old, value],
@@ -1970,7 +1889,7 @@ function ProductDialog({
               <b>Lượng đường</b>
             </div>
             <div className="choice-row wrap">
-              {["0%", "30%", "50%", "70%", "100%"].map((value) => (
+              {SUGAR.map((value) => (
                 <button
                   key={value}
                   className={sugar === value ? "choice active" : "choice"}
@@ -1986,7 +1905,7 @@ function ProductDialog({
               <b>Lượng đá</b>
             </div>
             <div className="choice-row wrap">
-              {["Không đá", "Ít đá", "Vừa đá"].map((value) => (
+              {ICE.map((value) => (
                 <button
                   key={value}
                   className={ice === value ? "choice active" : "choice"}
@@ -2003,28 +1922,8 @@ function ProductDialog({
                 <b>Topping</b>
                 <small>Có thể chọn nhiều</small>
               </div>
-              <label className="topping-row">
-                <span>
-                  <b>Trân châu đen</b>
-                  <small>+5.000đ</small>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={toppings.includes("Trân châu đen")}
-                  onChange={() => toggle("Trân châu đen")}
-                />
-              </label>
-              <label className="topping-row">
-                <span>
-                  <b>Pudding</b>
-                  <small>+7.000đ</small>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={toppings.includes("Pudding")}
-                  onChange={() => toggle("Pudding")}
-                />
-              </label>
+              {/* D08: render topping list from Management snapshot. */}
+              {TOPPINGS.map(t=><label className="topping-row" key={t.id}><span><b>{t.name}</b><small>+{money(t.price)}</small></span><input type="checkbox" checked={toppings.includes(t.name)} onChange={()=>toggle(t.name)}/></label>)}
             </div>
           )}
           <div className="dialog-bottom">
@@ -2145,7 +2044,7 @@ function OrderSummary({
       </div>
       {totals.loyalty > 0 && (
         <div className="summary-line discount">
-          <span>Ưu đãi hội viên</span>
+          <span>Giảm theo hạng hội viên</span>
           <b>−{money(totals.loyalty)}</b>
         </div>
       )}
@@ -2206,7 +2105,7 @@ function CartPage(props: {
                 nhé.
               </p>
               <button className="btn btn-primary" onClick={props.onShop}>
-                Khám phá thực đơn <ArrowRight size={16} />
+                Khám phá Menu <ArrowRight size={16} />
               </button>
             </div>
           </div>
@@ -2231,7 +2130,7 @@ function CartPage(props: {
               ))}
             </div>
             <p className="recommendation-note">
-              Chọn chi nhánh và sản phẩm tại trang thực đơn để thêm món vào giỏ.
+              Chọn chi nhánh và sản phẩm tại trang Menu để thêm món vào giỏ.
             </p>
           </section>
         </div>
@@ -2315,8 +2214,6 @@ function CheckoutPage({
   items,
   count,
   totals,
-  memberPhone,
-  onMemberPhone,
   matchedMember,
   paymentMethod,
   onPaymentMethod,
@@ -2327,14 +2224,13 @@ function CheckoutPage({
   items: CartItem[];
   count: number;
   totals: Totals;
-  memberPhone: string;
-  onMemberPhone: (value: string) => void;
   paymentMethod: PaymentMethod;
   onPaymentMethod: (value: PaymentMethod) => void;
   matchedMember: MemberProfile | null;
   onSubmit: (form: HTMLFormElement) => void;
   onBack: () => void;
 }) {
+  const account=useAccount();
   if (!items.length)
     return (
       <section className="checkout-empty">
@@ -2355,6 +2251,7 @@ function CheckoutPage({
       </div>
       <div className="checkout-layout">
         <form
+          key={account.phone}
           className="checkout-form"
           onSubmit={(e) => {
             e.preventDefault();
@@ -2369,39 +2266,8 @@ function CheckoutPage({
                 <p>Thông tin để cửa hàng liên hệ và giao món.</p>
               </div>
             </div>
-            <label>
-              Họ tên người nhận
-              <input
-                name="name"
-                placeholder="Nhập họ tên"
-                autoComplete="name"
-                required
-                maxLength={80}
-              />
-            </label>
-            <label>
-              Số điện thoại
-              <input
-                name="phone"
-                placeholder="09xxxxxxxx"
-                type="tel"
-                autoComplete="tel"
-                pattern="0[0-9]{9}"
-                title="Nhập số điện thoại gồm 10 chữ số, bắt đầu bằng 0"
-                required
-              />
-            </label>
-            <label>
-              Địa chỉ giao hàng
-              <textarea
-                name="address"
-                placeholder="Số nhà, tên đường, phường/xã, quận/huyện..."
-                autoComplete="street-address"
-                minLength={10}
-                maxLength={300}
-                required
-              />
-            </label>
+            {/* UI FIX v4: default, saved or manually entered delivery fields. */}
+            <CheckoutDeliveryFields key={account.phone}/>
             <label>
               Ghi chú cho cửa hàng{" "}
               <span className="optional">Không bắt buộc</span>
@@ -2417,54 +2283,11 @@ function CheckoutPage({
               <span>02</span>
               <div>
                 <h2>Hội viên, chi nhánh & thanh toán</h2>
-                <p>Kiểm tra ưu đãi, nơi chuẩn bị và phương thức thanh toán.</p>
+                <p>Kiểm tra hội viên, nơi chuẩn bị và phương thức thanh toán.</p>
               </div>
             </div>
-            <label>
-              Số điện thoại hội viên
-              <span className="optional">Không bắt buộc</span>
-              <input
-                name="memberPhone"
-                type="tel"
-                value={memberPhone}
-                onChange={(event) => {
-                  onMemberPhone(event.target.value);
-                }}
-                placeholder="Nhập SĐT hội viên"
-                pattern="0[0-9]{9}"
-                maxLength={10}
-                autoComplete="off"
-              />
-            </label>
-
-            {matchedMember ? (
-              <div className="member-checkout-result">
-                <b>{matchedMember.name}</b>
-
-                <p>
-                  Hạng: {memberTierLabels[matchedMember.tier]}
-                </p>
-
-                <p>
-                  Điểm hiện có:{" "}
-                  <strong>
-                    {matchedMember.points.toLocaleString("vi-VN")}
-                  </strong>
-                </p>
-
-                <p className="success-message">
-                  Đã áp dụng ưu đãi hạng{" "}
-                  {memberTierLabels[matchedMember.tier]}:
-                  giảm {money(totals.loyalty)}.
-                </p>
-              </div>
-            ) : memberPhone.trim() ? (
-              <p className="form-feedback">
-                Không tìm thấy hội viên với số điện thoại này. Bạn vẫn có thể
-                đặt hàng mà không dùng ưu đãi hội viên.
-              </p>
-            ) : null}
-
+            {/* D03: no unauthenticated member lookup during checkout. */}
+            {matchedMember?<div className="member-checkout-result"><b>{matchedMember.name}</b><p>Hạng: {memberTierLabels[matchedMember.tier]}</p><p>Giảm theo hạng: {money(totals.loyalty)}</p></div>:<p>Đặt hàng không cần tài khoản. <Link to="/login?returnTo=%2Fcheckout">Đăng nhập để dùng hồ sơ hội viên</Link></p>}
             <div className="checkout-branch">
               <MapPin size={19} />
               <div>
@@ -2563,7 +2386,7 @@ function ConfirmationPage({
         <h1>Chưa có đơn hàng trong phiên này</h1>
         <p>Chọn món để bắt đầu một đơn hàng mới.</p>
         <button className="btn btn-primary" onClick={onShop}>
-          Khám phá thực đơn
+          Khám phá Menu
         </button>
       </section>
     );

@@ -13,19 +13,19 @@ const faqItems = [
     id: 2,
     question: "Làm thế nào để đăng ký làm hội viên?",
     answer:
-      "Bạn có thể đăng ký trực tiếp với nhân viên tại quầy. Sau khi đăng ký thành công, thông tin hội viên sẽ được lưu trong dữ liệu demo.",
+      "Bạn có thể mở mục Tài khoản và xác thực số điện thoại bằng OTP demo. Hồ sơ hiện chỉ được lưu trên trình duyệt.",
   },
   {
     id: 3,
-    question: "Cách quy đổi điểm thưởng như thế nào?",
+    question: "Điểm thành viên được dùng để làm gì?",
     answer:
-      "Mỗi điểm thưởng tương đương 1.000đ. Bạn có thể tích chọn Dùng điểm thưởng tại trang thanh toán. Số điểm sử dụng không vượt quá số dư và số tiền cần thanh toán.",
+      "Điểm dùng để xét hạng hội viên. Bản này không hỗ trợ đổi điểm thành tiền, voucher hoặc chương trình khuyến mãi.",
   },
   {
     id: 4,
     question: "Tôi có thể hủy đơn hàng sau khi đặt không?",
     answer:
-      "Bạn có thể gửi yêu cầu hủy trước khi đơn được đưa vào pha chế, khi đơn còn ở trạng thái chờ xác nhận hoặc đã xác nhận. Yêu cầu cần được cửa hàng xử lý trước khi đơn thực sự chuyển sang trạng thái Đã hủy.",
+      "Bạn có thể gửi yêu cầu hủy khi đơn đang chờ xác nhận hoặc đã xác nhận nhưng chưa được chuyển sang pha chế. Không giới hạn 5 phút. Cửa hàng cần xử lý yêu cầu trước khi đơn chuyển sang Đã hủy.",
   },
   {
     id: 5,
@@ -37,11 +37,11 @@ const faqItems = [
     id: 6,
     question: "Làm sao để xem trạng thái đơn hàng?",
     answer:
-      "Bạn vào mục Tra cứu, nhập số điện thoại đặt hàng. Sau khi xác thực OTP demo, hệ thống sẽ hiển thị trạng thái và tiến trình đơn hàng.",
+      "Mở Tài khoản → Đơn hàng & tích điểm, hoặc sử dụng Tra cứu với OTP demo nếu chưa đăng nhập.",
   },
 ];
 
-export default function FAQsPage() {
+export default function FAQsPage({inAccount=false}:{inAccount?:boolean}={}) {
   const [openId, setOpenId] = useState<number | null>(null);
 
   return (
@@ -90,7 +90,7 @@ export default function FAQsPage() {
         })}
       </div>
 
-      <div className="feature-card faq-support">
+      {!inAccount && <div className="feature-card faq-support">
         <h2>Bạn vẫn cần hỗ trợ?</h2>
 
         <p>
@@ -98,15 +98,15 @@ export default function FAQsPage() {
         </p>
 
         <div className="faq-support-actions">
-          <Link to="/tra-cuu" className="btn btn-primary">
-            Tra cứu thông tin
+          <Link to={inAccount ? "/account/orders" : "/tra-cuu"} className="btn btn-primary">
+            {inAccount ? "Đơn hàng của tôi" : "Tra cứu thông tin"}
           </Link>
 
-          <Link to="/complaints" className="btn btn-soft">
+          <Link to={inAccount ? "/account/complaints" : "/complaints"} className="btn btn-soft">
             Gửi khiếu nại
           </Link>
         </div>
-      </div>
+      </div>}
     </section>
   );
 }
