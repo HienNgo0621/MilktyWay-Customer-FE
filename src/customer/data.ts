@@ -1,15 +1,18 @@
 // D06–D08: catalog and membership policy from Management snapshot.
+import type {MenuProduct, Menu, Selection} from './services/liveApi';
 import {management,tierFromPoints,tierProgress} from './services/policy';
 export type Category = "milk-tea" | "fruit-tea" | "seasonal" | "combo";
 export type Product = {
-  id: number;
+  id: number | string;
   sku: string;
   name: string;
   price: number;
-  category: Category;
+  category: string;
   image: string;
   description: string;
-  stock: number;
+  stock: number | null;
+  live?: MenuProduct;
+  liveGroups?: Menu["optionGroups"];
   badge?: string;
   allowLarge?: boolean;
 };
@@ -19,11 +22,13 @@ export type Branch = {
   area: string;
   address: string;
   open: boolean;
-  unavailable: number[];
+  unavailable: (number | string)[];
 };
 export type CartItem = {
   id: string;
-  productId: number;
+  productId: number | string;
+  variantId?: string;
+  options?: Selection[];
   sku?: string; // D08: stable cross-system identifier
   name: string;
   image: string;
@@ -114,6 +119,9 @@ export type MemberProfile = {
 
 export type Order = {
   id: string;
+  code?: string;
+  backendStatus?: string;
+  backendPaymentStatus?: string;
   createdAt: string;
   name: string;
   phone: string;
@@ -308,7 +316,7 @@ export const products: Product[] = management.products.map(p => {
   return {...p,category:p.category as Category,image:old?.image ?? '/milktyway-placeholder.svg',description:old?.description ?? p.name,badge:old?.badge,allowLarge:true};
 });
 // D07: status of source seed is active; this is not live opening/stock information.
-export const branches: Branch[] = management.branches.map(([id,name,area,address]) => ({id:String(id),name:'MilktyWay – '+name,area:String(area),address:String(address)+', TP. Hồ Chí Minh',open:true,unavailable:products.filter(p=>p.stock<=0).map(p=>p.id)}));
+export const branches: Branch[] = management.branches.map(([id,name,area,address]) => ({id:String(id),name:'MilktyWay – '+name,area:String(area),address:String(address)+', TP. Hồ Chí Minh',open:true,unavailable:products.filter(p=>(p.stock ?? 0)<=0).map(p=>p.id)}));
 export const categoryLabels: Record<Category | "all", string> = {
   all: "Tất cả",
   "milk-tea": "Trà sữa",
@@ -322,7 +330,7 @@ export const money = (value: number) =>
     currency: "VND",
     maximumFractionDigits: 0,
   }).format(value);
-export const availableAt = (branch: Branch | null, productId: number) => !!branch?.open && products.some(p=>p.id===productId && p.stock>0) && !branch.unavailable.includes(productId);
+export const availableAt = (branch: Branch | null, productId: number | string) => !!branch?.open && products.some(p=>p.id===productId && (p.stock ?? 0)>0) && !branch.unavailable.includes(productId);
 
 export const demoMembers: MemberProfile[] = [
   {
