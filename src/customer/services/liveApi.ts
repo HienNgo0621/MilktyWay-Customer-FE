@@ -1,4 +1,4 @@
-// MilktyWay Backend /api/v1 (main bddc88ad). Guest/COD integration only.
+// MilktyWay Backend /api/v1 — guest and authenticated quotes/orders.
 // This module never reads demo stores and never returns a fabricated success.
 export type Id = string;
 export type ApiBranch = {id:Id;code:string;name:string;address:string;isActive:boolean;acceptsOnline:boolean};
@@ -11,10 +11,11 @@ export type Selection = {optionValueId:Id;quantity:number};
 export type Line = {variantId:Id;quantity:number;options:Selection[];note?:string;clientUnitPriceVnd?:number};
 export type QuoteInput = {branchId:Id;channel:"ONLINE";lines:Line[]};
 export type QuoteLine = {status:"OK"|"INVALID";quantity:number;lineTotalVnd:number|null;priceChanged?:boolean;errors?:{code:string;message:string}[];snapshot?:{unitPriceVnd:number;variantId:Id;options:{optionValueId:Id;name:string;quantity:number}[]}|null};
-export type Quote = {branchId:Id;channel:"ONLINE";isValid:boolean;lines:QuoteLine[];subtotalVnd:number;memberDiscountVnd:number;promotionDiscountVnd:number;shippingFeeVnd:number;totalVnd:number};
-export type OrderInput = {branchId:Id;lines:Line[];recipient:{name:string;phone:string;address:string};note:string;paymentMethod:"COD";expectedTotalVnd:number};
+export type QuoteMember={customerId:string;name:string|null;tier:"BRONZE"|"SILVER"|"GOLD"|"VIP";points:number};
+export type Quote = {member?:QuoteMember|null;branchId:Id;channel:"ONLINE";isValid:boolean;lines:QuoteLine[];subtotalVnd:number;memberDiscountVnd:number;promotionDiscountVnd:number;shippingFeeVnd:number;totalVnd:number};
+export type OrderInput = {branchId:Id;lines:Line[];recipient:{name:string;phone:string;address:string};note:string;paymentMethod:"COD"|"MOMO"|"BANK_TRANSFER";expectedTotalVnd:number};
 type BackendStatus = "AWAITING_PAYMENT"|"PENDING_CONFIRMATION"|"CONFIRMED"|"PREPARING"|"READY"|"DELIVERING"|"COMPLETED"|"CANCELLED";
-export type ServerOrder = {id:Id;code:string;branch:{id:Id;code:string;name:string};channel:"ONLINE";status:BackendStatus;paymentMethod:"COD";paymentStatus:"UNPAID"|"PAID"|"VOIDED"|"PARTIALLY_REFUNDED"|"REFUNDED";recipient:{name:string;phone:string;address:string}|null;note:string;items:{id:Id;productId:Id;variantId:Id;sku:string;productName:string;sizeCode:string;quantity:number;unitPriceVnd:number;options:{optionGroupCode:string;optionValueId:Id;name:string;quantity:number}[]}[];subtotalVnd:number;memberDiscountVnd:number;promotionDiscountVnd:number;shippingFeeVnd:number;totalVnd:number;createdAt:string;timeline:{toStatus:BackendStatus;at:string;note:string}[];cancelRequest?:{id:Id;status:"PENDING"|"APPROVED"|"REJECTED";reason:string;createdAt:string}|null};
+export type ServerOrder = {id:Id;code:string;branch:{id:Id;code:string;name:string};channel:"ONLINE";status:BackendStatus;paymentMethod:"COD"|"MOMO"|"BANK_TRANSFER";paymentStatus:"UNPAID"|"PAID"|"VOIDED"|"PARTIALLY_REFUNDED"|"REFUNDED";recipient:{name:string;phone:string;address:string}|null;note:string;items:{id:Id;productId:Id;variantId:Id;sku:string;productName:string;sizeCode:string;quantity:number;unitPriceVnd:number;options:{optionGroupCode:string;optionValueId:Id;name:string;quantity:number}[]}[];subtotalVnd:number;memberDiscountVnd:number;promotionDiscountVnd:number;shippingFeeVnd:number;totalVnd:number;createdAt:string;timeline:{toStatus:BackendStatus;at:string;note:string}[];canRequestCancel?:boolean;paymentAccessToken?:string;cancelRequest?:{id:Id;status:"PENDING"|"APPROVED"|"REJECTED";reason:string;createdAt:string}|null};
 type Envelope<T> = {data:T;meta?:{page:number;pageSize:number;total:number}};
 export class ApiError extends Error {
   constructor(public status:number,public code:string,message:string,public details?:unknown,public requestId?:string) {super(message);this.name="ApiError";}
@@ -31,7 +32,7 @@ export function apiBase(raw:string|undefined) {
   return base;
 }
 export function createLiveApi(baseInput:string|undefined,fetcher:typeof fetch=fetch) {
-  async function request<T>(path:string,method:"GET"|"POST"="GET",body?:unknown,signal?:AbortSignal,key?:string):Promise<Envelope<T>>{
+  async function request<T>(path:string,method:"GET"|"POST"="GET",body?:unknown,signal?:AbortSignal,key?:string,token?:string):Promise<Envelope<T>>{
     const base=apiBase(baseInput);
     const controller=new AbortController();
     if(signal?.aborted)controller.abort();
@@ -39,7 +40,7 @@ export function createLiveApi(baseInput:string|undefined,fetcher:typeof fetch=fe
     signal?.addEventListener("abort",cancel,{once:true});
     const timeout=setTimeout(cancel,15000);
     try{
-      const res=await fetcher(base+path,{method,signal:controller.signal,credentials:"omit",cache:"no-store",headers:{Accept:"application/json","X-Requested-With":"MilktyWay",...(body!==undefined?{"Content-Type":"application/json"}:{}),...(key?{"Idempotency-Key":key}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+      const res=await fetcher(base+path,{method,signal:controller.signal,credentials:"omit",cache:"no-store",headers:{Accept:"application/json","X-Requested-With":"MilktyWay",...(body!==undefined?{"Content-Type":"application/json"}:{}),...(key?{"Idempotency-Key":key}:{}),...(token?{Authorization:"Bearer "+token}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
       const json=await res.json().catch(()=>null);
       if(!res.ok)throw new ApiError(res.status,json?.error?.code??"HTTP_ERROR",json?.error?.message??`Backend trả lỗi HTTP ${res.status}.`,json?.error?.details,json?.error?.requestId);
       if(!json||!Object.prototype.hasOwnProperty.call(json,"data"))throw new Error("Phản hồi Backend không đúng định dạng data.");
@@ -59,8 +60,8 @@ export function createLiveApi(baseInput:string|undefined,fetcher:typeof fetch=fe
     },
     async menu(branchId:Id,signal?:AbortSignal){return (await request<Menu>(`/catalog/menu?branchId=${encodeURIComponent(branchId)}`,"GET",undefined,signal)).data;},
     async product(branchId:Id,productId:Id,signal?:AbortSignal){return (await request<MenuProduct>(`/catalog/menu/products/${encodeURIComponent(productId)}?branchId=${encodeURIComponent(branchId)}`,"GET",undefined,signal)).data;},
-    async quote(input:QuoteInput,signal?:AbortSignal){return (await request<Quote>("/orders/quote","POST",input,signal)).data;},
-    async createOrder(input:OrderInput,key:Id){if(!isUuid(key))throw Error("Idempotency-Key không hợp lệ.");return (await request<ServerOrder>("/orders","POST",input,undefined,key)).data;}
+    async quote(input:QuoteInput,signal?:AbortSignal,token?:string){return (await request<Quote>("/orders/quote","POST",input,signal,undefined,token)).data;},
+    async createOrder(input:OrderInput,key:Id,token?:string){if(!isUuid(key))throw Error("Idempotency-Key không hợp lệ.");return (await request<ServerOrder>("/orders","POST",input,undefined,key,token)).data;}
   };
 }
 export function validateQuote(q:Quote,input:QuoteInput) {
@@ -68,7 +69,7 @@ export function validateQuote(q:Quote,input:QuoteInput) {
   return q;
 }
 export function quoteSignature(q:Quote) {
-  return JSON.stringify([q.subtotalVnd,q.memberDiscountVnd,q.promotionDiscountVnd,q.shippingFeeVnd,q.totalVnd,q.lines.map(l=>[l.lineTotalVnd,l.snapshot?.unitPriceVnd,l.snapshot?.variantId,l.snapshot?.options])]);
+  return JSON.stringify([q.member?.customerId??null,q.member?.tier??null,q.subtotalVnd,q.memberDiscountVnd,q.promotionDiscountVnd,q.shippingFeeVnd,q.totalVnd,q.lines.map(l=>[l.lineTotalVnd,l.snapshot?.unitPriceVnd,l.snapshot?.variantId,l.snapshot?.options])]);
 }
 export function quoteProblem(q:Quote) {
   if(!q.isValid||q.lines.some(l=>l.status!=="OK"||!isMoney(l.snapshot?.unitPriceVnd)))return q.lines.flatMap(l=>l.errors??[]).map(e=>e.message).filter(Boolean).join(" · ")||"Có món/tùy chọn không còn hợp lệ. Vui lòng chỉnh sửa giỏ hàng.";

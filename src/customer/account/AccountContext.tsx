@@ -3,7 +3,7 @@ import {setSession,getPreferences,savePreferences,type Preferences,type Address}
 import type {MemberProfile} from '../data';
 import {normalizePhone} from '../services/policy';
 
-type Account = {phone:string;member:MemberProfile|null;preferences:Preferences;login:(phone:string,initialAddress?:Address)=>void;logout:()=>void;update:(p:Preferences)=>void;toggleFavorite:(sku:string)=>void;saveProfile:(member:MemberProfile)=>void};
+export type Account = {phone:string;displayName?:string;member:MemberProfile|null;preferences:Preferences;login:(phone:string,initialAddress?:Address)=>void;logout:()=>void;update:(p:Preferences)=>void;toggleFavorite:(sku:string)=>void;saveProfile:(member:MemberProfile)=>void};
 const Context=createContext<Account|null>(null);
 export function useAccount(){const ctx=useContext(Context);if(!ctx)throw Error('Missing AccountProvider');return ctx;}
 // D02: phiên demo chỉ phục vụ prototype. Không dùng làm ranh giới bảo mật production.
@@ -18,3 +18,5 @@ export function AccountProvider({members,onSave,phone,setPhone,children}:{member
  const toggleFavorite=(sku:string)=>{if(!phone)return;update({...preferences,favorites:preferences.favorites.includes(sku)?preferences.favorites.filter(s=>s!==sku):[...preferences.favorites,sku]});};
  return <Context.Provider value={{phone,member,preferences,login,logout,update,toggleFavorite,saveProfile:onSave}}>{children}</Context.Provider>;
 }
+
+export function AccountValueProvider({value,children}:{value:Account;children:ReactNode}){return <Context.Provider value={value}>{children}</Context.Provider>;}

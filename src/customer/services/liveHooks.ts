@@ -45,14 +45,14 @@ export function useLiveCatalog(selectedBranchId:string){
   const usable=!!branch?.open&&current?.branch.id===branch.id&&current.branch.acceptsOnline===true&&!error;
   return {branch,branches,products,labels,menu:current,error,loading,usable,refresh};
 }
-export function useLiveQuote(branch:Branch|null,items:CartItem[],usable:boolean,menuRevision?:string){
+export function useLiveQuote(branch:Branch|null,items:CartItem[],usable:boolean,menuRevision?:string,actorKey="",getToken?:()=>Promise<string>,authReady=true){
   let input:QuoteInput|null=null,error="";
-  if(items.length&&branch&&usable){try{
+  if(items.length&&branch&&usable&&authReady){try{
     if(items.length>50)throw Error("Tối đa 50 dòng món trong mỗi đơn.");
     input={branchId:branch.id,channel:"ONLINE",lines:items.map(i=>cartLine(i))};
   }catch(e){error=messageOf(e);}}
   else if(items.length)error="Chọn chi nhánh đang nhận đơn trước khi tính tiền.";
-  const key=input?JSON.stringify({input,menuRevision:menuRevision??""}):"";
+  const key=input?JSON.stringify({input,menuRevision:menuRevision??"",actorKey}):"";
   const [version,setVersion]=useState(0);
   const [state,setState]=useState<{key:string;version:number;quote:Quote|null;error:string;loading:boolean}>({key:"",version:0,quote:null,error:"",loading:false});
   useEffect(()=>{
@@ -61,7 +61,7 @@ export function useLiveQuote(branch:Branch|null,items:CartItem[],usable:boolean,
     setState({key,version,quote:null,error:"",loading:true});
     const timer=setTimeout(()=>{
       const request=(JSON.parse(key) as {input:QuoteInput}).input;
-      liveApi.quote(request,abort.signal).then(q=>{
+      (async()=>liveApi.quote(request,abort.signal,getToken?await getToken():undefined))().then(q=>{
         validateQuote(q,request);
         if(!abort.signal.aborted)setState({key,version,quote:q,error:quoteProblem(q),loading:false});
       }).catch(e=>{if(!abort.signal.aborted)setState({key,version,quote:null,error:messageOf(e),loading:false});});

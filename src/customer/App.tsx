@@ -1,4 +1,6 @@
 // D01–D15: incremental Customer-only upgrade; demo and API contract kept separate.
+import {LiveAuthProvider,useLiveAuth,LiveLogin,LiveAccountLayout,LiveProfile,LiveAddresses,LiveFavorites,LiveLookup,LiveOrders,MemberQuoteInfo,AuthStatus,paymentTestEnabled} from "./account/LiveAccount";
+import SortDropdown from "./SortDropdown";
 import {AccountProvider,useAccount} from './account/AccountContext';
 import {AccountLogin,AccountLayout,AccountOverview,AccountProfile,AccountAddresses,AccountFavorites,FavoriteButton,AccountComplaint} from './account/AccountPages';
 import {getSession} from './account/accountStore';
@@ -8,7 +10,7 @@ import type { FormEvent } from "react";
 import LiveProductDialog from "./LiveProductDialog";
 import {liveMode,apiUrl} from "./services/mode";
 import {liveApi,useLiveCatalog,useLiveQuote} from "./services/liveHooks";
-import {ApiError,messageOf,validateQuote,quoteProblem,quoteSignature,type Variant,type Selection,type OrderInput} from "./services/liveApi";
+import {ApiError,messageOf,validateQuote,quoteProblem,quoteSignature,type Variant,type Selection,type OrderInput,type QuoteMember} from "./services/liveApi";
 import {toProduct,toOrder,menuAvailable,selectionError,localUnit,optionName,serverPricedItems} from "./services/liveAdapters";
 import {readCart,writeCart,readPending,preparePending,clearPending,type Pending} from "./services/liveSession";
 import PaymentQrModal, { type PaymentSession } from "./PaymentQrModal";
@@ -1172,28 +1174,29 @@ function DemoApp() {
 // Live runtime deliberately does not read/write mock orders, member records or OTP sessions.
 const CatalogContext=createContext({products,branches,labels:categoryLabels as Record<string,string>,live:false});
 function useCatalog(){return useContext(CatalogContext);}
-function LiveUnavailable({title}:{title:string}){
- return <section className="checkout-empty"><CircleHelp size={38}/><h1>{title}</h1><p>Chức năng tài khoản, tra cứu và khiếu nại đang chờ tích hợp xác thực Backend ở giai đoạn tiếp theo. Bạn vẫn có thể đặt hàng COD không cần đăng nhập.</p><Link className="btn btn-primary" to="/menu">Xem Menu</Link></section>;
-}
 function LiveApp(){
+ const auth=useLiveAuth();
+ const actorId=auth.isMemberSession?auth.profile?.id??"":"",authReady=auth.status==="guest"||auth.status==="signed";
+ const [paymentMethod,setPaymentMethod]=useState<PaymentMethod>("COD");
  const navigate=useNavigate(),location=useLocation();
  const [initial]=useState(()=>readCart(apiUrl));
  const [branchId,setBranchId]=useState(initial.branchId),[cart,setCart]=useState<CartItem[]>(initial.items);
  const [branchOpen,setBranchOpen]=useState(false),[toast,setToast]=useState("");
  const [lastOrder,setLastOrder]=useState<Order|null>(null);
+ useEffect(()=>{setLastOrder(null);},[actorId]);
  const [editingItem,setEditingItem]=useState<CartItem|null>(null),[productToEdit,setProductToEdit]=useState<Product|null>(null);
  const [submitting,setSubmitting]=useState(false),submitLock=useRef(false),detailRequest=useRef<AbortController|null>(null);
  const [pending,setPending]=useState<Pending|null>(null),[storageError,setStorageError]=useState("");
  const catalog=useLiveCatalog(branchId),branch=catalog.branch;
  const selected=useMemo(()=>cart.filter(i=>i.selected),[cart]);
- const quoteState=useLiveQuote(branch,selected,catalog.usable,catalog.menu?.generatedAt);
+ const quoteState=useLiveQuote(branch,selected,catalog.usable,catalog.menu?.generatedAt,actorId+":"+(auth.isMemberSession?"ACTIVE":"GUEST"),actorId?auth.client.access:undefined,authReady);
  const quote=quoteState.quote;
  const quoteReady=!!quote&&!quoteState.error&&!quoteState.loading;
  const priced=useMemo(()=>quoteReady&&quote?serverPricedItems(selected,quote):selected,[selected,quoteReady,quote]);
  const displayCart=useMemo(()=>cart.map(i=>priced.find(p=>p.id===i.id)??i),[cart,priced]);
  const totals:Totals=quoteReady&&quote?{subtotal:quote.subtotalVnd,loyalty:quote.memberDiscountVnd+quote.promotionDiscountVnd,shipping:quote.shippingFeeVnd,total:quote.totalVnd,ready:true}:{subtotal:0,loyalty:0,shipping:0,total:0,ready:!selected.length};
  const count=cart.reduce((sum,i)=>sum+i.quantity,0),selectedCount=selected.reduce((sum,i)=>sum+i.quantity,0);
- useEffect(()=>{try{setPending(readPending(apiUrl));}catch(e){setStorageError(messageOf(e));}},[]);
+ useEffect(()=>{try{const p=readPending(apiUrl);setPending(p);if(p?.paymentMethod)setPaymentMethod(p.paymentMethod);}catch(e){setStorageError(messageOf(e));}},[]);
  useEffect(()=>{try{writeCart(apiUrl,branchId,cart);}catch(e){setStorageError("Không thể lưu giỏ hàng phiên hiện tại. Hãy bật lưu trữ trình duyệt trước khi đặt hàng.");}},[branchId,cart]);
  useEffect(()=>{setBranchOpen(false);detailRequest.current?.abort();setProductToEdit(null);setEditingItem(null);window.scrollTo({top:0,left:0,behavior:"instant"});},[location.pathname]);
  useEffect(()=>()=>detailRequest.current?.abort(),[]);
@@ -1230,7 +1233,7 @@ function LiveApp(){
  };
  // Only a genuine server response can clear selected cart lines or open confirmation.
  const submitOrder=async(form:HTMLFormElement)=>{
-  if(submitLock.current||storageError)return;
+  if(submitLock.current||storageError||!authReady)return;
   const data=new FormData(form),recipient={name:String(data.get("name")??"").trim(),phone:normalizePhone(String(data.get("phone")??"")),address:String(data.get("address")??"").trim()},note=String(data.get("note")??"").trim();
   if(!recipient.name||recipient.name.length>80||!recipient.phone||recipient.address.length<10||recipient.address.length>300||note.length>300){setToast("Vui lòng kiểm tra tên, số điện thoại và địa chỉ giao hàng.");return;}
   if(!selected.length){setToast("Chưa chọn món.");return;}
@@ -1238,24 +1241,28 @@ function LiveApp(){
   let sent=false,hadPending=false;
   try{
    let previous=readPending(apiUrl);hadPending=!!previous;
+   if(previous&&(previous.actorId??"")!==actorId)throw Error("Đơn trước được gửi bằng phiên khác. Cần đúng tài khoản ban đầu để thử lại.");
+   const token=actorId?await auth.client.access():undefined;
+   const method=previous?.paymentMethod??(paymentTestEnabled&&actorId?paymentMethod:"COD");
+   if(method!=="COD"&&(!paymentTestEnabled||!actorId))throw Error("Thanh toán mô phỏng chỉ dùng khi đã xác thực và bật chế độ kiểm thử.");
    let input:OrderInput;
    if(previous){
     // Recover an ambiguous response by replaying exactly the original payload and UUID.
-    input={branchId:previous.branchId,lines:previous.lines,recipient,note,paymentMethod:"COD",expectedTotalVnd:previous.total};
+    input={branchId:previous.branchId,lines:previous.lines,recipient,note,paymentMethod:method,expectedTotalVnd:previous.total};
    }else{
     if(!quoteReady||!quote||!quoteState.input||!catalog.usable)throw Error("Chưa có báo giá hợp lệ. Vui lòng tính lại giỏ hàng.");
-    const fresh=validateQuote(await liveApi.quote(quoteState.input),quoteState.input),problem=quoteProblem(fresh);
+    const fresh=validateQuote(await liveApi.quote(quoteState.input,undefined,token),quoteState.input),problem=quoteProblem(fresh);
     if(problem)throw Error(problem);
     if(quoteSignature(fresh)!==quoteSignature(quote)){quoteState.refresh();throw Error("Giá đơn đã thay đổi. Vui lòng kiểm tra tổng mới rồi xác nhận lại.");}
     const lines=quoteState.input.lines.map((line,i)=>({...line,clientUnitPriceVnd:fresh.lines[i].snapshot!.unitPriceVnd}));
-    input={branchId:quoteState.input.branchId,lines,recipient,note,paymentMethod:"COD",expectedTotalVnd:fresh.totalVnd};
+    input={branchId:quoteState.input.branchId,lines,recipient,note,paymentMethod:method,expectedTotalVnd:fresh.totalVnd};
    }
-   previous=await preparePending(apiUrl,input);setPending(previous);sent=true;
-   const server=await liveApi.createOrder(input,previous.key);
+   previous=await preparePending(apiUrl,input,actorId);setPending(previous);sent=true;
+   const server=await liveApi.createOrder(input,previous.key,token);
    const order=toOrder(server);
    // Keep backend code distinct from UUID; never derive a code from client state.
    const remaining=cart.filter(i=>!i.selected);
-   writeCart(apiUrl,branchId,remaining);clearPending(apiUrl);setPending(null);setCart(remaining);setLastOrder(order);navigate("/confirmation");
+   writeCart(apiUrl,branchId,remaining);clearPending(apiUrl);setPending(null);setCart(remaining);setLastOrder(order);if(method!=="COD"&&server.status==="AWAITING_PAYMENT")navigate("/account/orders?order="+encodeURIComponent(server.id));else navigate("/confirmation");
   }catch(e){
    // A definitive business rejection on the FIRST send is safe to edit.
    // Ambiguous transport failures or retry failures keep the original key.
@@ -1264,27 +1271,35 @@ function LiveApp(){
    setToast(messageOf(e)+(sent&&!definite?" · Chưa xác định kết quả; thử lại đúng thông tin ban đầu.":""));
   }finally{submitLock.current=false;setSubmitting(false);}
  };
- const canCheckout=!!selectedCount&&!storageError&&(quoteReady||!!pending);
- const emptyMembers:MemberProfile[]=[];
+ const canCheckout=authReady&&!!selectedCount&&!storageError&&(quoteReady||!!pending)&&(!pending||(pending.actorId??"")===actorId);
+ const testPayment=paymentTestEnabled&&!!actorId;
+ const effectiveMethod=pending?.paymentMethod??(testPayment?paymentMethod:"COD");
  return <CatalogContext.Provider value={{products:catalog.products,branches:catalog.branches,labels:catalog.labels,live:true}}>
-  <AccountProvider members={emptyMembers} onSave={()=>{throw Error("Tài khoản chưa tích hợp.");}} phone="" setPhone={()=>{}}>
    <div className="app-shell">
     <div className="announcement"><Sparkles size={13}/> Trà ngon mỗi ngày · Giao hàng theo chi nhánh</div>
     <Header count={count} branch={branch} onBranch={()=>setBranchOpen(true)}/>
     <main className="page-shell">
      {(catalog.error||catalog.loading||(!catalog.branches.length&&!catalog.loading))&&<div className="branch-notice" role="status"><div><b>{catalog.error?"Không tải được dữ liệu cửa hàng":catalog.loading?"Đang tải dữ liệu cửa hàng…":"Chưa có chi nhánh đang hoạt động"}</b>{catalog.error&&<span>{catalog.error}</span>}</div><button className="btn btn-soft btn-small" onClick={catalog.refresh}>Tải lại</button></div>}
+     {(auth.status==="error")&&<AuthStatus/>}
      {storageError&&<p className="demo-warning" role="alert">{storageError}</p>}
-     {pending&&<p className="demo-warning" role="alert">Có yêu cầu đặt hàng chưa xác định kết quả. Giữ nguyên giỏ và nhập lại đúng thông tin giao hàng đã gửi, sau đó thử lại. Không tạo đơn khác.</p>}
+     {pending&&<p className="demo-warning" role="alert">Có yêu cầu đặt hàng chưa xác định kết quả. Giữ nguyên giỏ, dùng đúng phiên khách hoặc tài khoản ban đầu và nhập lại đúng thông tin giao hàng đã gửi, sau đó thử lại. Không tạo đơn khác.</p>}
      {(location.pathname==="/cart"||location.pathname==="/checkout")&&selected.length>0&&!pending&&(!quoteReady)&&<div className="branch-notice" role="status"><div><b>{quoteState.loading?"Đang tính tiền từ Backend…":"Chưa có báo giá hợp lệ"}</b>{quoteState.error&&<span>{quoteState.error}</span>}</div><button className="btn btn-soft btn-small" onClick={()=>{quoteState.refresh();catalog.refresh();}}>Tính lại</button></div>}
      <Routes>
       <Route path="/" element={<HomePage branch={branch} onChooseBranch={()=>setBranchOpen(true)} onPick={openProduct}/>}/>
       <Route path="/menu" element={<MenuPage key={branch?.id??"preview"} branch={branch} onChooseBranch={()=>setBranchOpen(true)} onPick={openProduct}/>}/>
       <Route path="/cart" element={<CartPage branch={branch} onPick={openProduct} cart={displayCart} selectedCount={selectedCount} totals={totals} canCheckout={canCheckout} onToggle={id=>{if(!locked())setCart(old=>old.map(i=>i.id===id?{...i,selected:!i.selected}:i))}} onToggleAll={()=>{if(!locked())setCart(old=>{const all=old.every(i=>i.selected);return old.map(i=>({...i,selected:!all}));})}} onQuantity={(id,d)=>{if(!locked())setCart(old=>old.flatMap(i=>i.id===id?(i.quantity+d>0?[{...i,quantity:Math.min(20,i.quantity+d)}]:[]):[i]))}} onRemove={id=>{if(!locked())setCart(old=>old.filter(i=>i.id!==id))}} onEdit={item=>{if(locked())return;const p=catalog.products.find(p=>p.id===item.productId);if(p)void openProduct(p,item);else setToast("Món không còn trong menu. Hãy xóa khỏi giỏ.");}} onCheckout={()=>navigate("/checkout")} onShop={()=>navigate("/menu")}/>}/>
-      <Route path="/checkout" element={<CheckoutPage branch={branch} items={priced} count={selectedCount} totals={totals} matchedMember={null} paymentMethod="COD" onPaymentMethod={()=>{}} onSubmit={submitOrder} onBack={()=>navigate("/cart")} live canSubmit={canCheckout} submitting={submitting} retryPending={!!pending}/>}/>
+      <Route path="/checkout" element={<CheckoutPage branch={branch} items={priced} count={selectedCount} totals={totals} matchedMember={null} liveMember={quote?.member} liveMembershipActive={auth.isMemberSession} allowTestPayment={testPayment} paymentMethod={effectiveMethod} onPaymentMethod={v=>{if(!pending&&!submitting)setPaymentMethod(v);}} onSubmit={submitOrder} onBack={()=>navigate("/cart")} live canSubmit={canCheckout} submitting={submitting} retryPending={!!pending}/>}/>
       <Route path="/confirmation" element={<ConfirmationPage order={lastOrder} onShop={()=>navigate("/menu")} onBackToCheckout={()=>navigate("/checkout")} live/>}/>
       <Route path="/faqs" element={<FAQsPage/>}/>
-      <Route path="/login" element={<LiveUnavailable title="Đăng nhập"/>}/><Route path="/register" element={<LiveUnavailable title="Đăng ký"/>}/><Route path="/account/*" element={<LiveUnavailable title="Tài khoản"/>}/>
-      <Route path="/tra-cuu" element={<LiveUnavailable title="Tra cứu đơn hàng"/>}/><Route path="/orders" element={<Navigate to="/tra-cuu" replace/>}/><Route path="/track" element={<Navigate to="/tra-cuu" replace/>}/><Route path="/member-points" element={<Navigate to="/account" replace/>}/><Route path="/membership" element={<Navigate to="/account" replace/>}/><Route path="/promotions" element={<Navigate to="/menu" replace/>}/><Route path="/complaints" element={<LiveUnavailable title="Hỗ trợ / Khiếu nại"/>}/>
+      <Route path="/login" element={<LiveLogin key="login"/>}/><Route path="/register" element={<LiveLogin key="register" registration/>}/>
+      <Route path="/account" element={<LiveAccountLayout><LiveProfile key={actorId}/></LiveAccountLayout>}/>
+      <Route path="/account/profile" element={<Navigate to="/account" replace/>}/>
+      <Route path="/account/orders" element={<LiveAccountLayout><LiveOrders key={actorId}/></LiveAccountLayout>}/>
+      <Route path="/account/addresses" element={<LiveAccountLayout><LiveAddresses key={actorId}/></LiveAccountLayout>}/>
+      <Route path="/account/favorites" element={<LiveAccountLayout><LiveFavorites products={catalog.products} onPick={openProduct}/></LiveAccountLayout>}/>
+      <Route path="/account/support" element={<LiveAccountLayout><FAQsPage inAccount/></LiveAccountLayout>}/>
+      <Route path="/account/complaints" element={<LiveAccountLayout><div className="account-panel"><h2>Hỗ trợ / Khiếu nại</h2><p>Backend chưa có API gửi khiếu nại. Vui lòng liên hệ chi nhánh và cung cấp mã đơn hàng.</p><Link to="/account/orders">Xem đơn hàng</Link></div></LiveAccountLayout>}/>
+      <Route path="/tra-cuu" element={<LiveLookup key={auth.profile?.id??""}/>}/><Route path="/orders" element={<Navigate to="/tra-cuu" replace/>}/><Route path="/track" element={<Navigate to="/tra-cuu" replace/>}/><Route path="/member-points" element={<Navigate to="/account" replace/>}/><Route path="/membership" element={<Navigate to="/account" replace/>}/><Route path="/promotions" element={<Navigate to="/menu" replace/>}/><Route path="/complaints" element={<Navigate to="/account/complaints" replace/>}/>
       <Route path="*" element={<NotFound/>}/>
      </Routes>
     </main>
@@ -1293,10 +1308,9 @@ function LiveApp(){
     {productToEdit&&<LiveProductDialog key={productToEdit.id+":"+editingItem?.id} product={productToEdit} initial={editingItem} onClose={()=>{setProductToEdit(null);setEditingItem(null)}} onAdd={addToCart}/>}
     {toast&&<div className="toast" role="status">{toast}</div>}
    </div>
-  </AccountProvider>
  </CatalogContext.Provider>;
 }
-function App(){return liveMode?<LiveApp/>:<DemoApp/>;}
+function App(){return liveMode?<LiveAuthProvider><LiveApp/></LiveAuthProvider>:<DemoApp/>;}
 
 function Header({
   count,
@@ -1334,7 +1348,7 @@ function Header({
 
           <NavLink to="/menu">Menu</NavLink>
 
-          {!account.member && <NavLink to="/tra-cuu">Tra cứu</NavLink>}
+          <NavLink to="/tra-cuu">Tra cứu</NavLink>
         </nav>
 
         {/* Thao tác bên phải */}
@@ -1369,7 +1383,7 @@ function Header({
 
 
           {/* UI FIX v2: replace text account tab and Help with one compact account icon. */}
-          <NavLink to="/account" className="header-account" aria-label="Tài khoản" title={account.member?.name ?? "Tài khoản"}><UserRound size={21}/></NavLink>
+          <NavLink to="/account" className="header-account" aria-label="Tài khoản" title={account.displayName || account.member?.name || "Tài khoản"}><UserRound size={21}/></NavLink>
         </div>
       </div>
     </header>
@@ -1381,6 +1395,7 @@ function BottomNav({ count }: { count: number }) {
     { to: "/", label: "Trang chủ", icon: Home, end: true },
     { to: "/menu", label: "Menu", icon: Coffee },
     { to: "/cart", label: "Giỏ hàng", icon: ShoppingBag, count },
+    { to: "/tra-cuu", label: "Tra cứu", icon: Search },
     { to: "/account", label: "Tài khoản", icon: UserRound },
   ]; return (
     <nav className="mobile-bottom-nav" aria-label="Điều hướng trên điện thoại">
@@ -1731,18 +1746,8 @@ function MenuPage({
             </button>
           )}
         </label>
-        <label className="sort-control">
-          <SlidersHorizontal size={16} />
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            aria-label="Sắp xếp sản phẩm"
-          >
-            <option value="featured">Đề xuất</option>
-            <option value="price-asc">Giá thấp đến cao</option>
-            <option value="price-desc">Giá cao đến thấp</option>
-          </select>
-        </label>
+        <SortDropdown value={sort} onChange={setSort}/>
+
       </div>
       <div className="category-chips" aria-label="Danh mục sản phẩm">
         {Object.keys(labels).filter(key=>key==="all"||products.some(p=>p.category===key)).map((key) => (
@@ -1840,7 +1845,7 @@ function ProductCard({
         <div className="product-card-bottom">
           <b>{live&&product.live?.priceFromVnd===null?"Chưa có giá":money(product.price)}</b>
           <div className="product-card-actions">
-          {!live&&<FavoriteButton product={product}/>}
+          <FavoriteButton product={product}/>
           <button
             className="add-button"
             disabled={unavailable || !branch}
@@ -2362,7 +2367,7 @@ function CheckoutPage({
   onPaymentMethod,
   onSubmit,
   onBack,
-  live=false,canSubmit=true,submitting=false,retryPending=false,
+  live=false,canSubmit=true,submitting=false,retryPending=false,liveMember,liveMembershipActive=false,allowTestPayment=false,
 }: {
   branch: Branch | null;
   items: CartItem[];
@@ -2373,7 +2378,7 @@ function CheckoutPage({
   matchedMember: MemberProfile | null;
   onSubmit: (form: HTMLFormElement) => void;
   onBack: () => void;
-  live?:boolean;canSubmit?:boolean;submitting?:boolean;retryPending?:boolean;
+  live?:boolean;canSubmit?:boolean;submitting?:boolean;retryPending?:boolean;liveMember?:QuoteMember|null;liveMembershipActive?:boolean;allowTestPayment?:boolean;
 }) {
   const account=useAccount();
   if (!items.length)
@@ -2412,7 +2417,7 @@ function CheckoutPage({
               </div>
             </div>
             {/* UI FIX v4: default, saved or manually entered delivery fields. */}
-            <CheckoutDeliveryFields key={account.phone}/>
+            <CheckoutDeliveryFields key={account.phone} live={live}/>
             <label>
               Ghi chú cho cửa hàng{" "}
               <span className="optional">Không bắt buộc</span>
@@ -2432,7 +2437,7 @@ function CheckoutPage({
               </div>
             </div>
             {/* D03: no unauthenticated member lookup during checkout. */}
-            {matchedMember?<div className="member-checkout-result"><b>{matchedMember.name}</b><p>Hạng: {memberTierLabels[matchedMember.tier]}</p><p>Giảm theo hạng: {money(totals.loyalty)}</p></div>:<p>Đặt hàng không cần tài khoản. {!live&&<Link to="/login?returnTo=%2Fcheckout">Đăng nhập để dùng hồ sơ hội viên</Link>}</p>}
+            {liveMember?<MemberQuoteInfo member={liveMember} loyalty={totals.loyalty}/>:matchedMember?<div className="member-checkout-result"><b>{matchedMember.name}</b><p>Hạng: {memberTierLabels[matchedMember.tier]}</p><p>Giảm theo hạng: {money(totals.loyalty)}</p></div>:<p className="checkout-guest-note">{live&&account.phone?(liveMembershipActive?"Đã xác thực hội viên. Ưu đãi sẽ được kiểm tra khi tính tiền.":"Số điện thoại đã xác thực. Bạn có thể đăng ký hội viên để nhận ưu đãi."):"Đặt hàng không cần tài khoản."} {!retryPending&&!(live&&liveMembershipActive)&&<Link to={live&&account.phone?"/register?returnTo=%2Fcheckout":"/login?returnTo=%2Fcheckout"}>{live&&account.phone?"Đăng ký hội viên":"Đăng nhập để dùng hồ sơ hội viên"}</Link>}</p>}
             <div className="checkout-branch">
               <MapPin size={19} />
               <div>
@@ -2445,6 +2450,7 @@ function CheckoutPage({
                 <input
                   type="radio"
                   name="paymentMethod"
+                  disabled={retryPending||submitting}
                   checked={paymentMethod === "COD"}
                   onChange={() => onPaymentMethod("COD")}
                 />
@@ -2455,16 +2461,17 @@ function CheckoutPage({
                 <CreditCard size={21} />
               </label>
 
-              {!live&&<>
+              {(!live||allowTestPayment)&&<>
               <label className="payment-option">
                 <input
                   type="radio"
                   name="paymentMethod"
+                  disabled={retryPending||submitting}
                   checked={paymentMethod === "MOMO"}
                   onChange={() => onPaymentMethod("MOMO")}
                 />
                 <span>
-                  <b>Ví MoMo</b>
+                  <b>{live?"MoMo (kiểm thử)":"Ví MoMo"}</b>
                   <small>Thanh toán mô phỏng, chưa kết nối MoMo thật.</small>
                 </span>
               </label>
@@ -2473,17 +2480,18 @@ function CheckoutPage({
                 <input
                   type="radio"
                   name="paymentMethod"
+                  disabled={retryPending||submitting}
                   checked={paymentMethod === "BANK_TRANSFER"}
                   onChange={() => onPaymentMethod("BANK_TRANSFER")}
                 />
                 <span>
-                  <b>Chuyển khoản ngân hàng</b>
-                  <small>Hiển thị thông tin chuyển khoản mẫu.</small>
+                  <b>{live?"Chuyển khoản (kiểm thử)":"Chuyển khoản ngân hàng"}</b>
+                  <small>{live?"Cổng mô phỏng Backend, không chuyển tiền thật.":"Hiển thị thông tin chuyển khoản mẫu."}</small>
                 </span>
               </label>
               </>}
             </div>
-            <div className="demo-warning">{live?"Đơn hàng COD sẽ được gửi đến cửa hàng sau khi bạn xác nhận.":"Đây là bản frontend demo. Đơn hàng chỉ được lưu trên trình duyệt, chưa gửi đến cửa hàng."}</div>
+            <div className="demo-warning">{live?(paymentMethod==="COD"?"Đơn hàng COD sẽ được gửi đến cửa hàng sau khi bạn xác nhận.":"Đơn trả trước kiểm thử sẽ được ghi nhận trên Backend; không chuyển tiền thật."):"Đây là bản frontend demo. Đơn hàng chỉ được lưu trên trình duyệt, chưa gửi đến cửa hàng."}</div>
           </section>
           <button className="btn btn-primary submit-order" type="submit" disabled={!canSubmit||submitting}>
             {submitting?"Đang gửi đơn…":retryPending?"Thử lại yêu cầu đặt hàng":`Xác nhận đơn hàng · ${totals.ready===false?"—":money(totals.total)}`} <ArrowRight size={17} />
@@ -2655,11 +2663,12 @@ function ConfirmationPage({
         </div>
 
         <p className="demo-warning">
-          {live?"Đơn hàng COD đã được ghi nhận trên Backend; trạng thái hiện tại: "+(serverStatusLabels[order.backendStatus??order.status]??order.status):"Đơn hàng và thanh toán chỉ được mô phỏng trên trình duyệt."}
+          {live?"Đơn hàng đã được ghi nhận trên Backend; trạng thái hiện tại: "+(serverStatusLabels[order.backendStatus??order.status]??order.status):"Đơn hàng và thanh toán chỉ được mô phỏng trên trình duyệt."}
         </p>
       </div>
 
       <div className="confirmation-actions">
+        {live&&<Link className="btn btn-soft" to="/tra-cuu">Tra cứu đơn hàng</Link>}
         <button className="btn btn-primary" onClick={onShop}>
           Tiếp tục khám phá <ArrowRight size={16} />
         </button>

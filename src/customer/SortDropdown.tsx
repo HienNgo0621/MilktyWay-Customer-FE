@@ -1,0 +1,11 @@
+import {useEffect,useId,useRef,useState,type KeyboardEvent} from 'react';
+import {SlidersHorizontal,ChevronDown,Check} from 'lucide-react';
+const options=[['featured','Đề xuất'],['price-asc','Giá thấp đến cao'],['price-desc','Giá cao đến thấp']] as const;
+export default function SortDropdown({value,onChange}:{value:string;onChange:(value:string)=>void}){
+ const [open,setOpen]=useState(false),root=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId();const [focusIndex,setFocusIndex]=useState(-1);
+ const close=(focus=false)=>{setOpen(false);setFocusIndex(-1);if(focus)trigger.current?.focus();};
+ useEffect(()=>{if(!open)return;const outside=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))close();};document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);},[open]);
+ useEffect(()=>{if(open&&focusIndex>=0)root.current?.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]')[focusIndex]?.focus();},[open,focusIndex]);
+ function keyboard(e:KeyboardEvent){if(e.key==='Escape'&&open){e.preventDefault();close(true);}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const current=focusIndex<0?options.findIndex(([v])=>v===value):focusIndex;let next=e.key==='Home'?0:e.key==='End'?options.length-1:(current+(e.key==='ArrowDown'?1:options.length-1))%options.length;setOpen(true);setFocusIndex(next);}else if(e.key==='Tab'&&open)close();}
+ return <div className="sort-control mw-sort" ref={root} onKeyDown={keyboard} onBlur={e=>{if(!root.current?.contains(e.relatedTarget as Node))close();}}><button ref={trigger} type="button" className="mw-sort-trigger" aria-label="Sắp xếp sản phẩm" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={()=>{setOpen(v=>!v);setFocusIndex(-1);}}><SlidersHorizontal size={16}/><span>{options.find(([v])=>v===value)?.[1]??options[0][1]}</span><ChevronDown size={15}/></button>{open&&<div className="mw-sort-options" id={id} role="menu" aria-label="Thứ tự sản phẩm">{options.map(([v,label],i)=><button key={v} type="button" role="menuitemradio" aria-checked={v===value} className={v===value?'selected':''} onFocus={()=>setFocusIndex(i)} onClick={()=>{onChange(v);close(true);}}><span>{label}</span>{v===value&&<Check size={14}/>}</button>)}</div>}</div>;
+}

@@ -1,3 +1,4 @@
+import {useDemoOtpRemaining,DemoOtpTimers,demoOtpClock} from "../MockOtpStep";
 import {
   useState,
   useRef,
@@ -95,8 +96,12 @@ export function AccountLogin({
     [registrationAddress, setRegistrationAddress] = useState("");
   const [expires, setExpires] = useState(0),
     [attempts, setAttempts] = useState(0);
+  const [resendAt,setResendAt]=useState(0);
+  const remaining=useDemoOtpRemaining(step==="otp"?expires:0);
+  const resendWait=useDemoOtpRemaining(step==="otp"?resendAt:0);
   if (account.member) return <Navigate to={target} replace />;
   function issue() {
+    if(step==="otp"&&Date.now()<resendAt)return;
     const p = normalizePhone(phone);
     if (!p) {
       setError("Nhập số điện thoại Việt Nam hợp lệ.");
@@ -106,6 +111,7 @@ export function AccountLogin({
     setCode("");
     setAttempts(0);
     setExpires(Date.now() + 5 * 60_000);
+    setResendAt(Date.now()+60_000);
     setStep("otp");
     setError("");
   }
@@ -183,6 +189,8 @@ export function AccountLogin({
   }
   return (
     <section className="mw-account auth-page">
+      <div className="auth-flow">
+      <Link className="auth-shop-link" to="/menu"><span aria-hidden="true">←</span> Tiếp tục mua hàng</Link>
       <form className="account-panel auth-panel" onSubmit={submit}>
         <div className="auth-avatar">
           <UserRound size={24} />
@@ -286,52 +294,48 @@ export function AccountLogin({
             </label>
           </>
         ) : null}
+        {step==="otp"&&<DemoOtpTimers remaining={remaining} resendWait={resendWait}/>}
         {error && (
           <p role="alert" className="account-error">
             {error}
           </p>
         )}
-        <button className="account-primary">
+        <button className="account-primary" disabled={step==="otp"&&remaining===0}>
           {step === "phone"
             ? "Tiếp tục"
             : step === "otp"
-              ? "Xác thực"
+              ? (remaining?"Xác thực":"Mã OTP hết hạn")
               : "Đăng ký hội viên"}
         </button>
         {step !== "phone" && (
-          <button
-            type="button"
-            className="account-secondary"
-            onClick={() => {
-              setStep("phone");
-              setVerified("");
-              setCode("");
-              setConsent(false);
-              setName("");
-              setEmail("");
-              setRegistrationAddress("");
-              setError("");
-            }}
-          >
-            Đổi số điện thoại / tạo mã mới
-          </button>
+          <div className="auth-otp-actions">
+            <button
+              type="button"
+              className="otp-text-action"
+              onClick={() => {
+                setStep("phone");
+                setVerified("");
+                setCode("");
+                setConsent(false);
+                setName("");
+                setEmail("");
+                setRegistrationAddress("");
+                setError("");
+              }}
+            >
+              Đổi số điện thoại
+            </button>
+            {step === "otp" && <button type="button" className="otp-text-action" disabled={resendWait>0} onClick={issue}>{resendWait?"Tạo mã mới ("+demoOtpClock(resendWait)+")":"Tạo mã mới"}</button>}
+          </div>
         )}
-        <div className="auth-links">
-          {step === "phone" &&
-            (registration ? (
-              <Link to={"/login?returnTo=" + encodeURIComponent(target)}>
-                Đã có hội viên? Đăng nhập
-              </Link>
-            ) : (
-              <Link
-                className="auth-register-link"
-                to={"/register?returnTo=" + encodeURIComponent(target)}
-              >
-                Chưa có tài khoản? Đăng ký hội viên
-              </Link>
-            ))}
-        </div>
+        {step === "phone" && <p className="auth-switch">
+          <span>{registration ? "Đã có tài khoản?" : "Chưa có tài khoản?"}</span>{" "}
+          <Link to={(registration ? "/login" : "/register") + "?returnTo=" + encodeURIComponent(target)}>
+            {registration ? "Đăng nhập" : "Đăng ký hội viên"}
+          </Link>
+        </p>}
       </form>
+      </div>
     </section>
   );
 }
@@ -686,7 +690,7 @@ export function AccountAddresses() {
   const [open, setOpen] = useState(false),
     [editing, setEditing] = useState<string | null>(null);
   const [label, setLabel] = useState("Nhà"),
-    [name, setName] = useState(a.member?.name || ""),
+    [name, setName] = useState(a.displayName || a.member?.name || ""),
     [phone, setPhone] = useState(a.phone),
     [address, setAddress] = useState("");
   const [error, setError] = useState(""),
@@ -694,7 +698,7 @@ export function AccountAddresses() {
   function start(row?: Address) {
     setEditing(row?.id ?? null);
     setLabel(row?.label ?? "Nhà");
-    setName(row?.name ?? a.member?.name ?? "");
+    setName(row?.name ?? a.displayName ?? a.member?.name ?? "");
     setPhone(row?.phone ?? a.phone);
     setAddress(row?.address ?? "");
     setError("");
@@ -927,9 +931,9 @@ export function AccountAddresses() {
     </div>
   );
 }
-export function AccountFavorites({ onPick }: { onPick: (p: Product) => void }) {
+export function AccountFavorites({ onPick, productsOverride=products }: { onPick: (p: Product) => void; productsOverride?:Product[] }) {
   const a = useAccount();
-  const list = products.filter((p) => a.preferences.favorites.includes(p.sku));
+  const list = productsOverride.filter((p) => a.preferences.favorites.includes(p.sku));
   return (
     <div className="account-panel">
       <h2>Món yêu thích</h2>
@@ -963,12 +967,12 @@ export function FavoriteButton({ product }: { product: Product }) {
   const a = useAccount(),
     nav = useNavigate(),
     loc = useLocation();
-  const selected = !!a.member && a.preferences.favorites.includes(product.sku);
+  const selected = !!a.phone && a.preferences.favorites.includes(product.sku);
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   function click() {
-    if (!a.member) {
+    if (!a.phone) {
       dialog.current?.showModal();
       return;
     }
@@ -991,7 +995,7 @@ export function FavoriteButton({ product }: { product: Product }) {
       >
         <Heart size={19} fill={selected ? "currentColor" : "none"} />
       </button>
-      {!a.member && (
+      {!a.phone && (
         <dialog
           ref={dialog}
           className="favorite-login-dialog"
