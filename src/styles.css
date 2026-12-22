@@ -4386,6 +4386,47 @@ body {
   margin: 18px 0;
 }
 
+/* UI compact: OTP actions keep their own hierarchy on desktop and mobile. */
+.otp-text-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--brand, #245b43);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  text-align: center;
+}
+.otp-text-action:hover:not(:disabled) { background: #edf2eb; }
+.otp-wait-note,.mw-account .otp-wait-note {margin:0;color:#647367;font-size:12px;line-height:1.5;overflow-wrap:anywhere;}
+.otp-wait-note b {color:var(--brand,#245b43);font-variant-numeric:tabular-nums;}
+/* Keep the live/demonstration timers visible throughout the challenge. */
+.otp-timers {display:grid;gap:5px;padding:10px 12px;background:#f4f7f3;border:1px solid #e2e9df;border-radius:10px;font-size:12px;line-height:1.5;}
+.otp-timer-row {display:flex;justify-content:space-between;align-items:center;gap:8px;color:#526456;}
+.otp-timer-row strong {color:var(--brand,#245b43);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.otp-timer-row .otp-timer-expired {color:#a3423c;}
+
+.lookup-otp-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.lookup-otp-actions > .lookup-otp-submit { width: 100%; min-width: 0; align-self: stretch; }
+.lookup-otp-secondary { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lookup-otp-back { text-align: left; }
+.lookup-otp-resend { text-align: right; margin-left: auto; }
+@media (max-width: 640px) {
+  .otp-text-action { min-height: 44px; }
+}
+
 .otp-verification-card h2 {
   margin: 0;
   font-size: 19px;
@@ -5054,3 +5095,53 @@ body {
     font-size: 16px;
   }
 }
+
+/* Customer API 02 — small visual fixes, inherit the existing palette and type scale. */
+.sort-control.mw-sort{position:relative;padding:0;z-index:5;min-width:0;overflow:visible;}
+.mw-sort-trigger{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 11px;width:100%;border:0;background:transparent;color:#526154;font:inherit;font-size:12px;border-radius:12px;white-space:nowrap;cursor:pointer;}
+.mw-sort-trigger svg{flex:none;color:#718072;}
+.mw-sort-trigger span{flex:1;text-align:left;}
+.mw-sort-options{position:absolute;top:calc(100% + 5px);right:0;min-width:100%;width:max-content;max-width:calc(100vw - 32px);padding:5px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 8px 24px #253d2b1c;z-index:40;}
+.mw-sort-options button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 12px;border:0;background:transparent;color:#526154;border-radius:8px;font:inherit;font-size:12px;cursor:pointer;text-align:left;}
+.mw-sort-options button:hover,.mw-sort-options button:focus-visible{background:#f2f5ef;outline:2px solid #afc7b9;outline-offset:-2px;}
+.mw-sort-options button.selected{color:var(--brand);background:#e9f2e9;font-weight:600;}
+.checkout-guest-note{font:inherit;font-size:12px;line-height:1.6;color:#68766d;margin:0 0 12px;}
+.checkout-guest-note a{color:var(--brand);font-weight:600;text-decoration:none;}
+.checkout-guest-note a:hover{opacity:.8;}
+.mobile-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));}
+.mobile-nav-item{font-size:9px;white-space:nowrap;}
+@media(max-width:360px){.mobile-nav-item{font-size:8px}.mw-sort-trigger{gap:4px;padding:0 7px;font-size:11px;}}
+.live-local-note{font-size:12px;color:#68766d;line-height:1.55;margin:0 0 10px;}
+.live-status-panel{padding:18px;margin:12px 0;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.live-order-tabs,.live-page-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0;}
+.live-order-dialog{position:fixed;inset:0;margin:auto;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);width:min(650px,calc(100vw - 28px));max-height:85dvh;overflow:hidden;padding:0;outline:none;font-family:inherit;box-shadow:0 18px 70px #183b2966;box-sizing:border-box;}
+.live-order-dialog-scroll{max-height:calc(85dvh - 2px);overflow-y:auto;overflow-x:hidden;padding:clamp(16px,4vw,26px);box-sizing:border-box;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;scrollbar-gutter:auto;border-radius:inherit;}
+.live-order-actions{display:flex;justify-content:flex-start;margin-top:14px;}
+.live-order-actions button{min-height:36px;}
+.live-order-dialog .live-cancel-note{margin:10px 0;color:#795b34;line-height:1.5;font-size:13px;}
+.live-order-dialog::backdrop{background:#152a205e;}
+.live-order-dialog h2{font-size:18px;margin:0;}.live-order-dialog h3{font-size:14px;margin:14px 0 6px;}
+.live-order-dialog .feature-info-grid{margin:12px 0;}.live-order-dialog .feature-order-item small{display:block;color:#68766d;}
+.live-order-dialog .account-form{margin:14px 0;}.live-order-dialog .timeline-item small{display:block;font-size:11px;color:#68766d;}
+.live-payment{display:grid;gap:8px;margin:12px 0;}.live-payment-qr{width:min(180px,100%);height:auto;display:block;margin:auto;}.live-payment .btn{width:fit-content;}
+
+/* Customer lookup layout: avoid adding card margin on top of the grid gap. */
+.live-order-dialog-scroll::-webkit-scrollbar {display:none;width:0;height:0;}
+.live-order-dialog-scroll:focus-visible {outline:2px solid #b0c8b9;outline-offset:-3px;}
+.live-lookup-page {gap:12px;}
+.live-lookup-page > .page-kicker {margin-bottom:8px;}
+.live-lookup-page > .feature-card,
+.live-lookup-page .tra-cuu-results > .feature-card {margin:0;}
+.live-lookup-page .otp-verification-card {margin:0;}
+.live-lookup-page .tra-cuu-results {min-width:0;}
+.live-lookup-page > .form-feedback,
+.live-lookup-page > .otp-wait-note {margin:0;}
+.live-lookup-page .tra-cuu-orders-card {gap:12px;}
+.tra-cuu-order-list:has(> .live-order-card) {gap:4px;}
+.live-order-card {padding:12px 0;}
+.live-order-card .feature-heading-row {align-items:flex-start;gap:8px;}
+.live-order-card .feature-heading-row > div {display:grid;gap:4px;}
+.live-order-card .feature-heading-row h3 {margin:0;color:#304b39;line-height:1.4;font-size:14px;}
+.live-order-card .feature-heading-row small {margin:0;}
+.live-order-card .feature-info-grid {margin-top:12px;}
+.live-order-card .live-order-actions {margin-top:12px;}

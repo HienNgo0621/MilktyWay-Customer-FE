@@ -17,9 +17,9 @@ const asDelivery = (a: Delivery): Delivery => ({
 
 // UI FIX v4: editable delivery fields are the only source of submitted delivery data.
 // No change to default address unless the customer explicitly requests it.
-export default function CheckoutDeliveryFields() {
+export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) {
   const account = useAccount();
-  const signedIn = !!account.member && !!account.phone;
+  const signedIn = !!account.phone;
   const initial = () => {
     const row = signedIn
       ? account.preferences.addresses.find(
@@ -30,7 +30,7 @@ export default function CheckoutDeliveryFields() {
       ? asDelivery(row)
       : {
           ...empty,
-          name: account.member?.name ?? "",
+          name: account.displayName ?? account.member?.name ?? "",
           phone: signedIn ? account.phone : "",
         };
   };
@@ -127,7 +127,7 @@ export default function CheckoutDeliveryFields() {
       {signedIn && (
         <div className="checkout-address-toolbar">
           <span>
-            {selectedId ? "Địa chỉ đã chọn từ sổ" : "Nhập địa chỉ giao hàng"}
+            {selectedId ? "Địa chỉ đã chọn từ sổ" : "Nhập địa chỉ giao hàng"}{live?" (sổ theo phiên)":""}
           </span>
           <button
             type="button"
