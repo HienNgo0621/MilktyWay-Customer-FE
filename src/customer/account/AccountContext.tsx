@@ -3,7 +3,8 @@ import {setSession,getPreferences,savePreferences,type Preferences,type Address}
 import type {MemberProfile} from '../data';
 import {normalizePhone} from '../services/policy';
 
-export type Account = {phone:string;displayName?:string;member:MemberProfile|null;preferences:Preferences;login:(phone:string,initialAddress?:Address)=>void;logout:()=>void;update:(p:Preferences)=>void;toggleFavorite:(sku:string)=>void;saveProfile:(member:MemberProfile)=>void};
+import type {LivePreferences} from './useLivePreferences';
+export type Account = {livePreferences?:LivePreferences;phone:string;displayName?:string;member:MemberProfile|null;preferences:Preferences;login:(phone:string,initialAddress?:Address)=>void;logout:()=>void;update:(p:Preferences)=>void;toggleFavorite:(sku:string)=>void;saveProfile:(member:MemberProfile)=>void};
 const Context=createContext<Account|null>(null);
 export function useAccount(){const ctx=useContext(Context);if(!ctx)throw Error('Missing AccountProvider');return ctx;}
 // D02: phiên demo chỉ phục vụ prototype. Không dùng làm ranh giới bảo mật production.

@@ -41,7 +41,7 @@ const faqItems = [
   },
 ];
 
-export default function FAQsPage({inAccount=false}:{inAccount?:boolean}={}) {
+export default function FAQsPage({inAccount=false,live=false}:{inAccount?:boolean;live?:boolean}={}) {
   const [openId, setOpenId] = useState<number | null>(null);
 
   return (
@@ -82,7 +82,7 @@ export default function FAQsPage({inAccount=false}:{inAccount?:boolean}={}) {
                 aria-hidden={!isOpen}
               >
                 <div className="faq-answer-inner">
-                  <p>{item.answer}</p>
+                  <p>{live?({1:"Phí giao hàng và tổng tiền được hệ thống tính khi bạn chọn chi nhánh và đặt món.",2:"Mở mục Tài khoản và xác thực số điện thoại bằng OTP. Sau khi xác thực, hoàn tất đăng ký hội viên.",3:"Điểm dùng để xét hạng hội viên, không đổi điểm thành tiền.",5:"Thanh toán khi nhận hàng (COD). Thanh toán trực tuyến mô phỏng chỉ dùng trong môi trường kiểm thử.",6:"Mở Tài khoản → Đơn hàng hoặc sử dụng Tra cứu bằng số điện thoại, không cần tài khoản."} as Record<number,string>)[item.id]??item.answer:item.answer}</p>
                 </div>
               </div>
             </article>
@@ -90,6 +90,7 @@ export default function FAQsPage({inAccount=false}:{inAccount?:boolean}={}) {
         })}
       </div>
 
+      {inAccount&&live&&<div className="faq-support-actions"><Link className="btn btn-soft" to="/account/complaints">Gửi và theo dõi khiếu nại</Link></div>}
       {!inAccount && <div className="feature-card faq-support">
         <h2>Bạn vẫn cần hỗ trợ?</h2>
 

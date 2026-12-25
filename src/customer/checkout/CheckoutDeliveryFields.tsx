@@ -1,4 +1,4 @@
-import { useState, useRef, useId, type FormEvent } from "react";
+import { useState, useRef, useId, useEffect, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, Plus, X, Check } from "lucide-react";
 import { useAccount } from "../account/AccountContext";
@@ -20,6 +20,11 @@ const asDelivery = (a: Delivery): Delivery => ({
 export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) {
   const account = useAccount();
   const signedIn = !!account.phone;
+  const server=account.livePreferences;
+  const [saving,setSaving]=useState(false);
+  const defaultLock=useRef(false);
+  const [defaultBusy,setDefaultBusy]=useState<string|null>(null);
+  const touched=useRef(false);
   const initial = () => {
     const row = signedIn
       ? account.preferences.addresses.find(
@@ -50,7 +55,14 @@ export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) 
   const dialog = useRef<HTMLDialogElement>(null),
     trigger = useRef<HTMLButtonElement>(null),
     heading = useId();
+  // Default can arrive after checkout mounts. Never overwrite manually edited fields.
+  useEffect(()=>{
+    if(!live||!signedIn||touched.current||server?.addressStatus!=="ready")return;
+    const row=account.preferences.addresses.find(x=>x.id===account.preferences.defaultAddressId);
+    if(row){setDelivery(old=>old.name===row.name&&old.phone===row.phone&&old.address===row.address?old:asDelivery(row));setSelectedId(row.id);}
+  },[live,signedIn,server?.addressStatus,account.preferences.defaultAddressId,account.preferences.addresses]);
   const change = (key: keyof Delivery, value: string) => {
+    touched.current=true;
     setDelivery((old) => ({ ...old, [key]: value }));
     setSelectedId(null);
   };
@@ -63,10 +75,22 @@ export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) 
   };
   const close = () => dialog.current?.close();
   const select = (row: Address) => {
+    touched.current=true;
     setDelivery(asDelivery(row));
     setSelectedId(row.id);
     close();
   };
+  async function setDefault(row: Address) {
+    if(defaultLock.current||saving||server?.addressBusy||row.id===account.preferences.defaultAddressId)return;
+    defaultLock.current=true;setDefaultBusy(row.id);setError("");
+    // Changing the address book default is not the same as selecting the delivery address.
+    touched.current=true;
+    try {
+      if(server)await server.defaultAddress(row.id);
+      else account.update({...account.preferences,defaultAddressId:row.id});
+    }catch(e){setError(e instanceof Error?e.message:"Không thể đặt địa chỉ mặc định.");}
+    finally{defaultLock.current=false;setDefaultBusy(null);}
+  }
   const startNew = () => {
     setDraft({ ...delivery });
     setLabel("Nhà");
@@ -74,10 +98,11 @@ export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) 
     setError("");
     setMode("new");
   };
-  function save(e: FormEvent<HTMLFormElement>) {
+  async function save(e: FormEvent<HTMLFormElement>) {
     // Portal events also bubble through React parents. Stop them before checkout's submit handler.
     e.preventDefault();
     e.stopPropagation();
+    if(saving)return;
     setError("");
     if (!signedIn) {
       setError("Vui lòng đăng nhập để lưu địa chỉ.");
@@ -100,6 +125,8 @@ export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) 
       return;
     }
     try {
+      setSaving(true);
+      if(server){const row=await server.addAddress({label:title,name,phone,address},makeDefault);select(row);return;}
       const row: Address = {
         id: newLocalId(),
         label: title,
@@ -118,16 +145,16 @@ export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) 
           makeDefault || !hasDefault ? row.id : old.defaultAddressId,
       });
       select(row);
-    } catch {
-      setError("Không thể lưu địa chỉ. Vui lòng thử lại.");
-    }
+    } catch(e) {
+      setError(e instanceof Error?e.message:"Không thể lưu địa chỉ. Vui lòng thử lại.");
+    }finally{setSaving(false);}
   }
   return (
     <>
       {signedIn && (
         <div className="checkout-address-toolbar">
           <span>
-            {selectedId ? "Địa chỉ đã chọn từ sổ" : "Nhập địa chỉ giao hàng"}{live?" (sổ theo phiên)":""}
+            {selectedId ? "Địa chỉ đã chọn từ sổ" : "Nhập địa chỉ giao hàng"}
           </span>
           <button
             type="button"
@@ -139,6 +166,7 @@ export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) 
           </button>
         </div>
       )}
+      {signedIn&&server?.addressStatus==="error"&&<p className="checkout-address-error" role="alert">{server.addressError} <button type="button" className="account-secondary" onClick={()=>void server.refreshAddresses()}>Tải lại sổ địa chỉ</button></p>}
       <label>
         Họ tên người nhận
         <input
@@ -207,19 +235,20 @@ export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) 
               {mode === "saved" ? (
                 <>
                   <div className="checkout-address-list">
-                    {!account.preferences.addresses.length && (
+                    {server?.addressStatus==="loading"&&<p>Đang tải sổ địa chỉ…</p>}
+                    {server?.addressStatus==="error"&&<p role="alert">{server.addressError} <button type="button" onClick={()=>void server.refreshAddresses()}>Tải lại</button></p>}
+                    {(!server||server.addressStatus==="ready")&&!account.preferences.addresses.length && (
                       <p className="checkout-address-muted">
                         Chưa có địa chỉ trong sổ.
                       </p>
                     )}
                     {account.preferences.addresses.map((row) => (
+                      <div key={row.id} className={"checkout-address-option-card"+(selectedId===row.id?" selected":"")}>
                       <button
                         type="button"
-                        key={row.id}
-                        className={
-                          "checkout-address-option" +
-                          (selectedId === row.id ? " selected" : "")
-                        }
+                        className="checkout-address-option"
+                        aria-pressed={selectedId===row.id}
+                        disabled={!!defaultBusy}
                         onClick={() => select(row)}
                       >
                         <MapPin size={17} />
@@ -240,11 +269,20 @@ export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) 
                         </span>
                         {selectedId === row.id && <Check size={17} />}
                       </button>
+                      {row.id!==account.preferences.defaultAddressId&&<button
+                        type="button"
+                        className="checkout-address-set-default"
+                        disabled={!!defaultBusy||saving||!!server&&(server.addressBusy||server.addressStatus!=="ready")}
+                        onClick={()=>void setDefault(row)}
+                      >{defaultBusy===row.id?"Đang lưu…":"Đặt làm mặc định"}</button>}
+                      </div>
                     ))}
                   </div>
+                  {error&&<p role="alert" className="checkout-address-error">{error}</p>}
                   <button
                     type="button"
                     className="checkout-address-primary"
+                    disabled={!!defaultBusy||!!server&&(server.addressStatus!=="ready"||account.preferences.addresses.length>=10)}
                     onClick={startNew}
                   >
                     <Plus size={16} /> Thêm vào sổ địa chỉ
@@ -317,7 +355,7 @@ export default function CheckoutDeliveryFields({live=false}:{live?:boolean}={}) 
                     >
                       Quay lại
                     </button>
-                    <button type="submit" className="checkout-address-primary">
+                    <button type="submit" className="checkout-address-primary" disabled={saving||!!server&&(server.addressBusy||server.addressStatus!=="ready")}>
                       Lưu và sử dụng
                     </button>
                   </div>
