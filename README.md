@@ -1,47 +1,110 @@
-# MilktyWay Customer Frontend — Responsive v3 (Guest-first)
+# MilktyWay — Customer Frontend
 
-A self-contained React + TypeScript + Vite customer storefront prototype for MilktyWay. The website is designed for ordering without account registration or login.
+MilktyWay là website đặt hàng trực tuyến dành cho khách hàng của hệ thống quản lý và bán hàng MilktyWay. Website hỗ trợ lựa chọn sản phẩm, đặt hàng, theo dõi đơn hàng và quản lý thông tin hội viên trên cả máy tính và thiết bị di động.
 
-## Run locally
+## Chức năng chính
 
-Requirements: Node.js 20.19+ or 22+.
+- Xem thực đơn, tìm kiếm và lọc sản phẩm theo danh mục.
+- Lựa chọn chi nhánh và tùy chỉnh đồ uống.
+- Quản lý giỏ hàng và đặt hàng trực tuyến.
+- Thanh toán khi nhận hàng (COD).
+- Tra cứu và theo dõi đơn hàng bằng số điện thoại.
+- Đăng ký, đăng nhập hội viên bằng OTP.
+- Quản lý thông tin cá nhân và sổ địa chỉ giao hàng.
+- Quản lý sản phẩm yêu thích, điểm tích lũy và hạng hội viên.
+- Gửi yêu cầu hủy đơn hàng và khiếu nại.
+
+## Công nghệ sử dụng
+
+- React
+- TypeScript
+- Vite
+- React Router
+- CSS
+- REST API
+
+## Kiến trúc hệ thống
+
+Customer Frontend và Manager Frontend sử dụng chung Backend để đồng bộ dữ liệu sản phẩm, chi nhánh, khách hàng và đơn hàng.
+
+```mermaid
+flowchart TD
+    A[Customer Frontend] --> C[Backend API]
+    B[Manager Frontend] --> C
+    C --> D[(PostgreSQL)]
+```
+
+## Hướng dẫn cài đặt và chạy dự án
+
+### 1. Yêu cầu môi trường
+
+- Node.js 22 trở lên.
+- npm.
+- Git.
+- Backend MilktyWay đã được cấu hình và kết nối cơ sở dữ liệu.
+
+### 2. Khởi động Backend
+
+Truy cập repository [MilktyWay-BE](https://github.com/AnnieEvar/MilktyWay-BE) và thực hiện cài đặt theo hướng dẫn của dự án.
+
+Đảm bảo file `.env` của Backend sử dụng cấu hình:
+
+```env
+PORT=3000
+CORS_ORIGINS=http://localhost:1800,http://localhost:5173
+```
+
+Khởi động Backend:
 
 ```bash
-npm install
 npm run dev
 ```
 
-Build and preview:
+Backend hoạt động tại `http://localhost:3000`.
+
+### 3. Cài đặt Customer Frontend
+
+```bash
+git clone https://github.com/HienNgo0621/MilktyWay-Customer-FE.git
+cd MilktyWay-Customer-FE
+npm install
+```
+
+### 4. Cấu hình môi trường
+
+Tạo file `.env.development.local` tại thư mục gốc của Customer Frontend với nội dung:
+
+```env
+VITE_CUSTOMER_MODE=live
+VITE_API_BASE_URL=http://localhost:3000/api/v1
+```
+
+### 5. Khởi động Customer Frontend
+
+```bash
+npm run dev -- --port 5173 --strictPort
+```
+
+Truy cập website tại: http://localhost:5173
+
+## Build dự án
 
 ```bash
 npm run build
-npm run preview
 ```
 
-## Screens and flows
+Kết quả build được lưu trong thư mục `dist/`.
 
-- `/` — Home and featured products.
-- `/menu` — Search, category filters, sort, branch availability, product customization.
-- `/cart` — Empty-cart recommendations; selected cart rows; quantity changes; item editing and order summary.
-- `/tra-cuu` — Unified phone lookup with mock OTP verification, membership information, order history and order tracking.
-  - `/checkout` — Guest checkout, delivery details, optional membership phone/code field, branch, COD demo and order summary.
-- `/confirmation` — Demo order confirmation.
+## Repository liên quan
 
-There is no Account page, registration, login, password, OTP, or account navigation. Users can order as guests. Membership benefits are optionally checked at checkout using a member phone/code; in this prototype, the demo member number `0900000001` receives 10% off.
+| Thành phần | Repository | Port |
+|---|---|---|
+| Customer Frontend | [MilktyWay-Customer-FE](https://github.com/HienNgo0621/MilktyWay-Customer-FE) | 5173 |
+| Manager Frontend | [Milkty-Way-FrontEnd](https://github.com/ELDucAnh/Milkty-Way-FrontEnd) | 1800 |
+| Backend | [MilktyWay-BE](https://github.com/AnnieEvar/MilktyWay-BE) | 3000 |
 
-## Demo behavior and limits
+---
 
-- Products, branches, availability, discounts and shipping are illustrative frontend data.
-- Valid demo members receive a fixed 3,000 VND discount.
-- Members can redeem points at 1 point = 1,000 VND.
-- Orders and member point history are stored in browser localStorage.
-- OTP is simulated with the test code 123456.
-- Delivery is 15,000 VND below 150,000 VND and free from
-  150,000 VND.- Cart, branch, member phone and demo order are stored in current browser localStorage.
-- Orders are not submitted to a POS/backend. COD is only displayed; no money is collected.
-- Production must validate member eligibility, prices, discounts, stock and orders on the server. Never trust client-calculated totals as payment source of truth.
-- Product photos currently use remote Unsplash images; replace with approved MilktyWay assets.
+**MilktyWay - Tea & Moments**
 
-## UX direction
-
-Guest-first checkout: browsing and ordering do not require account creation. The mobile navigation contains Home, Menu and Cart only. Membership is optional at checkout. The UI keeps MilktyWay green/cream and uses the cart patterns observed in Friendship Cakes: clear empty state, recommendations, compact cart items and persistent mobile checkout summary.
+Đồ án xây dựng hệ thống quản lý và bán hàng trực tuyến.
