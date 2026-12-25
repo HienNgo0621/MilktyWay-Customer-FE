@@ -1,6 +1,7 @@
 // D01–D15: incremental Customer-only upgrade; demo and API contract kept separate.
 import {LiveAuthProvider,useLiveAuth,LiveLogin,LiveAccountLayout,LiveProfile,LiveAddresses,LiveFavorites,LiveLookup,LiveOrders,MemberQuoteInfo,AuthStatus,paymentTestEnabled} from "./account/LiveAccount";
 import SortDropdown from "./SortDropdown";
+import {LiveComplaints,LiveLoyalty} from "./account/LiveAccountExtras";
 import {AccountProvider,useAccount} from './account/AccountContext';
 import {AccountLogin,AccountLayout,AccountOverview,AccountProfile,AccountAddresses,AccountFavorites,FavoriteButton,AccountComplaint} from './account/AccountPages';
 import {getSession} from './account/accountStore';
@@ -1175,7 +1176,7 @@ function DemoApp() {
 const CatalogContext=createContext({products,branches,labels:categoryLabels as Record<string,string>,live:false});
 function useCatalog(){return useContext(CatalogContext);}
 function LiveApp(){
- const auth=useLiveAuth();
+ const auth=useLiveAuth(),account=useAccount();
  const actorId=auth.isMemberSession?auth.profile?.id??"":"",authReady=auth.status==="guest"||auth.status==="signed";
  const [paymentMethod,setPaymentMethod]=useState<PaymentMethod>("COD");
  const navigate=useNavigate(),location=useLocation();
@@ -1281,6 +1282,7 @@ function LiveApp(){
     <main className="page-shell">
      {(catalog.error||catalog.loading||(!catalog.branches.length&&!catalog.loading))&&<div className="branch-notice" role="status"><div><b>{catalog.error?"Không tải được dữ liệu cửa hàng":catalog.loading?"Đang tải dữ liệu cửa hàng…":"Chưa có chi nhánh đang hoạt động"}</b>{catalog.error&&<span>{catalog.error}</span>}</div><button className="btn btn-soft btn-small" onClick={catalog.refresh}>Tải lại</button></div>}
      {(auth.status==="error")&&<AuthStatus/>}
+     {auth.isMemberSession&&account.livePreferences?.favoriteStatus==="error"&&<div className="branch-notice" role="alert"><div><b>Không tải được món yêu thích</b><span>{account.livePreferences.favoriteError}</span></div><button type="button" className="btn btn-soft btn-small" onClick={()=>void account.livePreferences?.refreshFavorites()}>Tải lại</button></div>}
      {storageError&&<p className="demo-warning" role="alert">{storageError}</p>}
      {pending&&<p className="demo-warning" role="alert">Có yêu cầu đặt hàng chưa xác định kết quả. Giữ nguyên giỏ, dùng đúng phiên khách hoặc tài khoản ban đầu và nhập lại đúng thông tin giao hàng đã gửi, sau đó thử lại. Không tạo đơn khác.</p>}
      {(location.pathname==="/cart"||location.pathname==="/checkout")&&selected.length>0&&!pending&&(!quoteReady)&&<div className="branch-notice" role="status"><div><b>{quoteState.loading?"Đang tính tiền từ Backend…":"Chưa có báo giá hợp lệ"}</b>{quoteState.error&&<span>{quoteState.error}</span>}</div><button className="btn btn-soft btn-small" onClick={()=>{quoteState.refresh();catalog.refresh();}}>Tính lại</button></div>}
@@ -1290,16 +1292,17 @@ function LiveApp(){
       <Route path="/cart" element={<CartPage branch={branch} onPick={openProduct} cart={displayCart} selectedCount={selectedCount} totals={totals} canCheckout={canCheckout} onToggle={id=>{if(!locked())setCart(old=>old.map(i=>i.id===id?{...i,selected:!i.selected}:i))}} onToggleAll={()=>{if(!locked())setCart(old=>{const all=old.every(i=>i.selected);return old.map(i=>({...i,selected:!all}));})}} onQuantity={(id,d)=>{if(!locked())setCart(old=>old.flatMap(i=>i.id===id?(i.quantity+d>0?[{...i,quantity:Math.min(20,i.quantity+d)}]:[]):[i]))}} onRemove={id=>{if(!locked())setCart(old=>old.filter(i=>i.id!==id))}} onEdit={item=>{if(locked())return;const p=catalog.products.find(p=>p.id===item.productId);if(p)void openProduct(p,item);else setToast("Món không còn trong menu. Hãy xóa khỏi giỏ.");}} onCheckout={()=>navigate("/checkout")} onShop={()=>navigate("/menu")}/>}/>
       <Route path="/checkout" element={<CheckoutPage branch={branch} items={priced} count={selectedCount} totals={totals} matchedMember={null} liveMember={quote?.member} liveMembershipActive={auth.isMemberSession} allowTestPayment={testPayment} paymentMethod={effectiveMethod} onPaymentMethod={v=>{if(!pending&&!submitting)setPaymentMethod(v);}} onSubmit={submitOrder} onBack={()=>navigate("/cart")} live canSubmit={canCheckout} submitting={submitting} retryPending={!!pending}/>}/>
       <Route path="/confirmation" element={<ConfirmationPage order={lastOrder} onShop={()=>navigate("/menu")} onBackToCheckout={()=>navigate("/checkout")} live/>}/>
-      <Route path="/faqs" element={<FAQsPage/>}/>
+      <Route path="/faqs" element={<FAQsPage live/>}/>
       <Route path="/login" element={<LiveLogin key="login"/>}/><Route path="/register" element={<LiveLogin key="register" registration/>}/>
       <Route path="/account" element={<LiveAccountLayout><LiveProfile key={actorId}/></LiveAccountLayout>}/>
       <Route path="/account/profile" element={<Navigate to="/account" replace/>}/>
       <Route path="/account/orders" element={<LiveAccountLayout><LiveOrders key={actorId}/></LiveAccountLayout>}/>
       <Route path="/account/addresses" element={<LiveAccountLayout><LiveAddresses key={actorId}/></LiveAccountLayout>}/>
-      <Route path="/account/favorites" element={<LiveAccountLayout><LiveFavorites products={catalog.products} onPick={openProduct}/></LiveAccountLayout>}/>
-      <Route path="/account/support" element={<LiveAccountLayout><FAQsPage inAccount/></LiveAccountLayout>}/>
-      <Route path="/account/complaints" element={<LiveAccountLayout><div className="account-panel"><h2>Hỗ trợ / Khiếu nại</h2><p>Backend chưa có API gửi khiếu nại. Vui lòng liên hệ chi nhánh và cung cấp mã đơn hàng.</p><Link to="/account/orders">Xem đơn hàng</Link></div></LiveAccountLayout>}/>
-      <Route path="/tra-cuu" element={<LiveLookup key={auth.profile?.id??""}/>}/><Route path="/orders" element={<Navigate to="/tra-cuu" replace/>}/><Route path="/track" element={<Navigate to="/tra-cuu" replace/>}/><Route path="/member-points" element={<Navigate to="/account" replace/>}/><Route path="/membership" element={<Navigate to="/account" replace/>}/><Route path="/promotions" element={<Navigate to="/menu" replace/>}/><Route path="/complaints" element={<Navigate to="/account/complaints" replace/>}/>
+      <Route path="/account/favorites" element={<LiveAccountLayout><LiveFavorites key={actorId+":"+(branch?.id??"")} branchId={branch?.id} products={catalog.products} onPick={openProduct}/></LiveAccountLayout>}/>
+      <Route path="/account/support" element={<LiveAccountLayout><FAQsPage inAccount live/></LiveAccountLayout>}/>
+      <Route path="/account/complaints" element={<LiveAccountLayout><LiveComplaints key={actorId} client={auth.client} owner={actorId} draft={auth.complaintDraft}/></LiveAccountLayout>}/>
+      <Route path="/account/loyalty" element={<LiveAccountLayout><LiveLoyalty key={actorId} client={auth.client}/></LiveAccountLayout>}/>
+      <Route path="/tra-cuu" element={<LiveLookup key={auth.profile?.id??""}/>}/><Route path="/orders" element={<Navigate to="/tra-cuu" replace/>}/><Route path="/track" element={<Navigate to="/tra-cuu" replace/>}/><Route path="/member-points" element={<Navigate to="/account/loyalty" replace/>}/><Route path="/membership" element={<Navigate to="/account" replace/>}/><Route path="/promotions" element={<Navigate to="/menu" replace/>}/><Route path="/complaints" element={<Navigate to="/account/complaints" replace/>}/>
       <Route path="*" element={<NotFound/>}/>
      </Routes>
     </main>

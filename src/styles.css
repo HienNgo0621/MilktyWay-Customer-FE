@@ -5145,3 +5145,41 @@ body {
 .live-order-card .feature-heading-row small {margin:0;}
 .live-order-card .feature-info-grid {margin-top:12px;}
 .live-order-card .live-order-actions {margin-top:12px;}
+
+/* API 03 UI polish: all customer popup surfaces keep their rounded clipping.
+   Hide the scrollbar chrome, not scrolling or keyboard access. */
+.dialog,
+.order-modal,
+.payment-modal,
+.checkout-address-dialog,
+.favorite-login-dialog,
+.live-order-dialog-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scrollbar-gutter: auto;
+  background-clip: padding-box;
+}
+.dialog::-webkit-scrollbar,
+.order-modal::-webkit-scrollbar,
+.payment-modal::-webkit-scrollbar,
+.checkout-address-dialog::-webkit-scrollbar,
+.favorite-login-dialog::-webkit-scrollbar,
+.live-order-dialog-scroll::-webkit-scrollbar { display:none; width:0; height:0; }
+.dialog, .order-modal, .payment-modal, .checkout-address-dialog, .favorite-login-dialog, .live-order-dialog {
+  border-radius: 19px;
+}
+@media(max-width:700px){.dialog{border-radius:20px 20px 0 0;}}
+@media(max-width:600px){.checkout-address-dialog{border-radius:20px 20px 0 0;}}
+.faq-support-actions { margin-top: 14px; gap: 10px; }
+.live-order-footer-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.live-order-footer-actions .btn { width:auto; min-height:40px; }
+.live-order-footer-actions .live-cancel-trigger { color:#a13c37; }
+.live-cancel-form { display:grid; gap:8px; padding:12px; margin:14px 0 0; border:1px solid var(--line); border-radius:12px; background:#f8faf7; }
+.live-cancel-form label { display:grid; gap:6px; font-size:12px; font-weight:600; }
+.live-cancel-form textarea { width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:9px; padding:10px 12px; font:inherit; font-weight:400; color:var(--ink); background:white; resize:vertical; min-height:65px; }
+.live-cancel-form .live-order-footer-actions { margin-top:4px; }
+.live-cancel-form p, .live-cancel-form small { margin:0; }
+@media(max-width:480px){.live-order-footer-actions{justify-content:flex-start;}.live-cancel-form textarea{font-size:16px;}}

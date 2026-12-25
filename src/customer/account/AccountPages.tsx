@@ -686,7 +686,9 @@ export function AccountComplaint({
 }
 // UI v3: compact address book. Only open a form on explicit add/edit.
 export function AccountAddresses() {
-  const a = useAccount();
+  const a = useAccount(), live = a.livePreferences;
+  const [saving,setSaving]=useState(false);
+  const busy=saving||!!live?.addressBusy;
   const [open, setOpen] = useState(false),
     [editing, setEditing] = useState<string | null>(null);
   const [label, setLabel] = useState("Nhà"),
@@ -720,8 +722,9 @@ export function AccountAddresses() {
       return false;
     }
   }
-  function save(e: FormEvent<HTMLFormElement>) {
+  async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if(busy)return;
     const p = normalizePhone(phone);
     if (!p || !name.trim() || !label.trim() || address.trim().length < 10) {
       setError("Vui lòng nhập đầy đủ thông tin hợp lệ.");
@@ -738,6 +741,16 @@ export function AccountAddresses() {
       phone: p,
       address: address.trim(),
     };
+    if(live){
+      setSaving(true);setError("");setNotice("");
+      try{
+        if(editing)await live.editAddress(editing,row);
+        else await live.addAddress(row,!a.preferences.addresses.length);
+        cancel();setNotice("Đã lưu địa chỉ.");
+      }catch(e){setError(e instanceof Error?e.message:"Không thể lưu thay đổi.");}
+      finally{setSaving(false);}
+      return;
+    }
     const items = editing
       ? a.preferences.addresses.map((x) => (x.id === editing ? row : x))
       : [...a.preferences.addresses, row];
@@ -761,12 +774,16 @@ export function AccountAddresses() {
           <button
             type="button"
             className="account-primary address-add"
+            disabled={busy||!!live&&(live.addressStatus!=="ready"||a.preferences.addresses.length>=10)}
             onClick={() => start()}
           >
             <Plus size={15} /> Thêm địa chỉ
           </button>
         </div>
-        {!a.preferences.addresses.length && (
+        {live?.addressStatus==="loading"&&<p role="status">Đang tải sổ địa chỉ…</p>}
+        {live?.addressStatus==="error"&&<p className="account-error" role="alert">{live.addressError} <button className="account-secondary" onClick={()=>void live.refreshAddresses()}>Tải lại</button></p>}
+        {live&&a.preferences.addresses.length>=10&&<p className="account-muted">Đã đạt 10 địa chỉ.</p>}
+        {(!live||live.addressStatus==="ready")&&!a.preferences.addresses.length && (
           <p className="address-empty account-muted">
             Chưa có địa chỉ giao hàng.
           </p>
@@ -787,35 +804,27 @@ export function AccountAddresses() {
                 </p>
                 <p className="account-muted">{x.address}</p>
               </div>
-              <div className="account-actions address-actions">
+              <div className="address-actions">
+                <div className="account-actions address-icon-actions">
                 <button
                   type="button"
                   className="account-icon-button"
                   title="Sửa địa chỉ"
                   aria-label={"Sửa địa chỉ " + x.label}
+                  disabled={busy||!!live&&live.addressStatus!=="ready"}
                   onClick={() => start(x)}
                 >
                   <Pencil size={16} />
                 </button>
-                {!isDefault && (
-                  <button
-                    type="button"
-                    className="address-default-action"
-                    onClick={() => {
-                      if (change(a.preferences.addresses, x.id))
-                        setNotice("Đã đổi địa chỉ mặc định.");
-                    }}
-                  >
-                    Đặt mặc định
-                  </button>
-                )}
                 <button
                   type="button"
                   className="account-icon-button address-delete"
                   aria-label={"Xóa địa chỉ " + x.label}
                   title="Xóa địa chỉ"
-                  onClick={() => {
+                  disabled={busy||!!live&&live.addressStatus!=="ready"}
+                  onClick={async () => {
                     if (!window.confirm("Xóa địa chỉ này?")) return;
+                    if(live){setSaving(true);setError("");setNotice("");try{await live.deleteAddress(x.id);if(editing===x.id)cancel();setNotice("Đã xóa địa chỉ.");}catch(e){setError(e instanceof Error?e.message:"Không thể xóa.");}finally{setSaving(false);}return;}
                     const rest = a.preferences.addresses.filter(
                       (y) => y.id !== x.id,
                     );
@@ -834,6 +843,21 @@ export function AccountAddresses() {
                 >
                   <Trash2 size={16} />
                 </button>
+                </div>
+                {!isDefault && (
+                  <button
+                    type="button"
+                    className="address-default-action"
+                    disabled={busy||!!live&&live.addressStatus!=="ready"}
+                    onClick={async () => {
+                      if(live){setSaving(true);setError("");setNotice("");try{await live.defaultAddress(x.id);setNotice("Đã đổi địa chỉ mặc định.");}catch(e){setError(e instanceof Error?e.message:"Không thể lưu.");}finally{setSaving(false);}return;}
+                      if (change(a.preferences.addresses, x.id))
+                        setNotice("Đã đổi địa chỉ mặc định.");
+                    }}
+                  >
+                    Đặt mặc định
+                  </button>
+                )}
               </div>
             </article>
           );
@@ -860,7 +884,7 @@ export function AccountAddresses() {
               type="button"
               className="account-icon-button"
               aria-label="Đóng form"
-              onClick={cancel}
+              onClick={cancel} disabled={busy}
             >
               <X size={17} />
             </button>
@@ -918,11 +942,11 @@ export function AccountAddresses() {
             <button
               type="button"
               className="account-secondary"
-              onClick={cancel}
+              onClick={cancel} disabled={busy}
             >
               Hủy
             </button>
-            <button type="submit" className="account-primary">
+            <button type="submit" className="account-primary" disabled={busy||!!live&&live.addressStatus!=="ready"}>
               <Check size={15} /> Lưu địa chỉ
             </button>
           </div>
@@ -967,21 +991,26 @@ export function FavoriteButton({ product }: { product: Product }) {
   const a = useAccount(),
     nav = useNavigate(),
     loc = useLocation();
-  const selected = !!a.phone && a.preferences.favorites.includes(product.sku);
+  const live=a.livePreferences;
+  const key=live?String(product.id):product.sku;
+  const selected = !!a.phone && a.preferences.favorites.includes(key);
+  const [busy,setBusy]=useState(false);
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  function click() {
+  async function click() {
+    if(busy)return;
     if (!a.phone) {
       dialog.current?.showModal();
       return;
     }
     try {
-      a.toggleFavorite(product.sku);
+      setBusy(true);
+      if(live)await live.toggleFavorite(key);else a.toggleFavorite(key);
       setError("");
-    } catch {
-      setError("Không thể lưu món.");
-    }
+    } catch(e) {
+      setError(e instanceof Error?e.message:"Không thể lưu món.");
+    }finally{setBusy(false);}
   }
   return (
     <>
@@ -991,7 +1020,8 @@ export function FavoriteButton({ product }: { product: Product }) {
         title={selected ? "Bỏ yêu thích" : "Yêu thích"}
         aria-label={(selected ? "Bỏ yêu thích " : "Yêu thích ") + product.name}
         aria-pressed={selected}
-        onClick={click}
+        disabled={busy||!!a.phone&&!!live&&(live.favoriteBusy||live.favoriteStatus!=="ready")}
+        onClick={()=>void click()}
       >
         <Heart size={19} fill={selected ? "currentColor" : "none"} />
       </button>

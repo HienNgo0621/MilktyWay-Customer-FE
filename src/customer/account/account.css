@@ -184,3 +184,41 @@
 @media(min-width:1024px){.account-nav-mobile{display:none;}.account-nav-desktop{display:inline;}}
 @media(max-width:600px){.checkout-address-dialog{inset:auto 0 0;margin:0 auto;width:100%;max-height:calc(100dvh - 12px);border-radius:14px 14px 0 0;}.checkout-address-body{padding-bottom:calc(16px + env(safe-area-inset-bottom));}}
 @supports(-webkit-touch-callout:none){@media(max-width:700px){.checkout-address-new input:not([type=checkbox]),.checkout-address-new textarea{font-size:16px;}}}
+
+/* API 03: live account additions, inherit the existing account palette and spacing. */
+.live-loyalty-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.live-loyalty-progress{width:100%;height:9px;accent-color:var(--green,#25684e);border-radius:8px;overflow:hidden}
+.live-points-amount{display:flex;flex-direction:column;gap:4px;text-align:right;min-width:0}
+.live-points-amount small{color:var(--muted,#748078)}
+.live-complaint-orders{display:flex;gap:8px;flex-wrap:wrap}
+.live-complaint-item{border-top:1px solid #e6eae5;padding:14px 0;overflow-wrap:anywhere}
+.live-complaint-item p{margin:8px 0;white-space:pre-wrap}
+.live-deadline{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.live-payment-history{display:grid;gap:10px;margin:18px 0}
+.live-payment-history .feature-card-inner{overflow-wrap:anywhere}
+.account-form select{font:inherit;color:inherit;background:#fff;border:1px solid #dce4db;border-radius:10px;padding:11px 12px;width:100%}
+@media(max-width:600px){.live-points-amount{text-align:left}.live-complaint-item .account-section-head{flex-wrap:wrap}}
+
+/* API 03 UI polish: separate account card actions and checkout address selection. */
+.mw-account .account-actions { gap:8px; }
+.account-addresses-v3 .account-address { align-items:start; gap:10px; }
+.address-actions { display:flex; flex-direction:column; align-items:flex-end; justify-content:space-between; gap:5px; align-self:stretch; min-width:0; }
+.address-icon-actions { justify-content:flex-end; }
+.address-actions .address-default-action { align-self:flex-end; padding:0 6px; min-height:34px; }
+.checkout-address-body { gap:12px; }
+.checkout-address-list { gap:10px; }
+.checkout-address-close { border-radius:50%; }
+.checkout-address-dialog :focus-visible { outline-offset:-3px; }
+.checkout-address-option-card { display:grid; gap:0; border:1px solid #e1e8df; border-radius:10px; overflow:hidden; background:#fff; min-width:0; }
+.checkout-address-option-card.selected { border-color:#245b43; background:#f1f6ef; }
+.checkout-address-option-card .checkout-address-option { background:transparent; border:0; border-radius:9px; }
+.checkout-address-set-default { justify-self:end; margin:0 10px 6px; padding:5px 8px; min-height:32px; border:0; border-radius:6px; background:transparent; font:inherit; font-weight:600; color:#245b43; cursor:pointer; }
+.checkout-address-set-default:hover:not(:disabled) { background:#eaf1e8; }
+.checkout-address-set-default:disabled { opacity:.6; cursor:not-allowed; }
+.live-complaint-form textarea { width:100%; min-height:90px; resize:vertical; box-sizing:border-box; font:inherit; font-weight:400; color:inherit; border:1px solid #dce4db; border-radius:10px; padding:10px 12px; background:#fff; }
+.live-complaint-form label small { display:block; font-weight:400; }
+.live-complaint-form .account-actions { gap:8px; }
+.live-complaint-form > .account-primary { margin-top:4px; }
+.account-session-notice { border:1px solid #e2d7bf; background:#fffcf4; border-radius:10px; padding:12px; display:grid; gap:8px; }
+.account-session-notice p { margin:0; color:#795b34; }
+@media(max-width:767px){.address-actions{flex-direction:column;align-items:flex-end;justify-content:flex-end;}.address-icon-actions{margin-left:auto;}.address-actions .address-default-action{margin-left:auto;min-height:44px;}.checkout-address-set-default{min-height:44px;}}
