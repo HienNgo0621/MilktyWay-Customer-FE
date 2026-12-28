@@ -1,5 +1,5 @@
 // D06–D08: catalog and membership policy from Management snapshot.
-import type {MenuProduct, Menu, Selection} from './services/liveApi';
+import type {MenuProduct, Menu, Selection, ApiDeliveryZone} from './services/liveApi';
 import {management,tierFromPoints,tierProgress} from './services/policy';
 export type Category = "milk-tea" | "fruit-tea" | "seasonal" | "combo";
 export type Product = {
@@ -23,6 +23,9 @@ export type Branch = {
   address: string;
   open: boolean;
   unavailable: (number | string)[];
+  phone?: string;
+  operatingHours?: string;
+  deliveryZones?: ApiDeliveryZone[];
 };
 export type CartItem = {
   id: string;

@@ -11,15 +11,15 @@ import {money,type Product} from '../data';
 
 const date=(v:string|null|undefined)=>v?new Date(v).toLocaleString('vi-VN'):'—';
 function Notice({error,retry}:{error:string;retry:()=>void}){return <p className="account-error" role="alert">{error} <button type="button" className="account-secondary" onClick={retry}>Tải lại</button></p>;}
-function useServerValue<T>(load:(signal:AbortSignal)=>Promise<T>){
+function useServerValue<T>(load:(signal:AbortSignal)=>Promise<T>,refreshVersion=0){
  const [value,setValue]=useState<T|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[revision,setRevision]=useState(0);
- useEffect(()=>{const c=new AbortController();setLoading(true);setError('');setValue(null);load(c.signal).then(v=>{if(!c.signal.aborted)setValue(v);}).catch(e=>{if(!c.signal.aborted)setError(messageOf(e));}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[load,revision]);
+ useEffect(()=>{const c=new AbortController();setLoading(true);setError('');setValue(null);load(c.signal).then(v=>{if(!c.signal.aborted)setValue(v);}).catch(e=>{if(!c.signal.aborted)setError(messageOf(e));}).finally(()=>{if(!c.signal.aborted)setLoading(false);});return()=>c.abort();},[load,revision,refreshVersion]);
  return {value,error,loading,reload:()=>setRevision(v=>v+1)};
 }
 type PageResult<T>={data:T[];meta?:{total:number}};
-function usePaged<T>(load:(page:number,signal:AbortSignal)=>Promise<PageResult<T>>,page:number){
+function usePaged<T>(load:(page:number,signal:AbortSignal)=>Promise<PageResult<T>>,page:number,refreshVersion=0){
  const fetchPage=useCallback((signal:AbortSignal)=>load(page,signal).then(r=>{if(!Array.isArray(r.data)||!r.meta||!Number.isSafeInteger(r.meta.total)||r.meta.total<0)throw Error('Danh sách Backend không hợp lệ.');return {rows:r.data,total:r.meta.total};}),[load,page]);
- return useServerValue(fetchPage);
+ return useServerValue(fetchPage,refreshVersion);
 }
 function Pagination({page,total,onChange}:{page:number;total:number;onChange:(v:number)=>void}){return total>10?<div className="live-page-controls"><button className="account-secondary" type="button" disabled={page<=1} onClick={()=>onChange(page-1)}>Trước</button><span>Trang {page}/{Math.ceil(total/10)}</span><button className="account-secondary" type="button" disabled={page*10>=total} onClick={()=>onChange(page+1)}>Sau</button></div>:null;}
 
@@ -47,16 +47,30 @@ export function LiveFavoriteList({client,branchId,products,onPick}:{client:Custo
 }
 
 function LoyaltySummary({value}:{value:Loyalty}){return <><div className="live-loyalty-top"><b>{tierLabel(value.tier)}</b><strong>{value.points.toLocaleString('vi-VN')} điểm</strong></div><progress className="live-loyalty-progress" value={value.progressPercent} max={100} aria-label="Tiến độ hạng hội viên"/><p className="account-muted">{value.nextTier?'Cần thêm '+value.nextTier.pointsNeeded.toLocaleString('vi-VN')+' điểm để lên hạng '+tierLabel(value.nextTier.tier):'Đã đạt hạng cao nhất.'}</p><p>{value.benefit.discountPercent>0?'Giảm '+value.benefit.discountPercent+'%': 'Quyền lợi theo hạng'}{value.benefit.flatDiscountVnd>0?' · Giảm '+money(value.benefit.flatDiscountVnd):''}</p></>;}
-export function LoyaltyCard({client}:{client:CustomerClient}){
- const load=useCallback((signal:AbortSignal)=>client.loyalty(signal),[client]),state=useServerValue(load);
+// When refund/return is completed in Management, reload from BE (never recompute points locally).
+function useFocusRefresh(enabled=true){
+ const [version,setVersion]=useState(0);
+ const refresh=useCallback(()=>setVersion(v=>v+1),[]);
+ useEffect(()=>{
+  if(!enabled)return;
+  const focus=()=>{if(document.visibilityState==='visible')refresh();};
+  window.addEventListener('focus',focus);document.addEventListener('visibilitychange',focus);
+  return()=>{window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',focus);};
+ },[enabled,refresh]);
+ return [version,refresh] as const;
+}
+export function LoyaltyCard({client,refreshVersion}:{client:CustomerClient;refreshVersion?:number}){
+ const [focusVersion]=useFocusRefresh(refreshVersion===undefined);
+ const load=useCallback((signal:AbortSignal)=>client.loyalty(signal),[client]),state=useServerValue(load,refreshVersion??focusVersion);
  return <section className="account-panel account-form"><h2>Thành viên MilktyWay</h2>{state.loading&&<p role="status">Đang tải điểm hội viên…</p>}{state.error&&<Notice error={state.error} retry={state.reload}/>}
  {state.value&&<LoyaltySummary value={state.value}/>}<Link to="/account/loyalty">Xem lịch sử điểm</Link><Link to="/account/orders">Xem đơn hàng</Link></section>;
 }
 export function LiveLoyalty({client}:{client:CustomerClient}){
  const [page,setPage]=useState(1);
  const load=useCallback((page:number,signal:AbortSignal)=>client.loyaltyTransactions(page,signal),[client]);
- const state=usePaged<LoyaltyTransaction>(load,page);
- return <div className="account-addresses-v3"><LoyaltyCard client={client}/><section className="account-panel account-form"><div className="account-section-head"><h2>Lịch sử điểm</h2><button className="account-secondary" onClick={state.reload}>Tải lại</button></div>
+ const [refreshVersion,refresh]=useFocusRefresh();
+ const state=usePaged<LoyaltyTransaction>(load,page,refreshVersion);
+ return <div className="account-addresses-v3"><LoyaltyCard client={client} refreshVersion={refreshVersion}/><section className="account-panel account-form"><div className="account-section-head"><h2>Lịch sử điểm</h2><button className="account-secondary" onClick={refresh}>Tải lại</button></div>
  {state.loading&&<p role="status">Đang tải lịch sử…</p>}{state.error&&<Notice error={state.error} retry={state.reload}/>}
  {state.value&&<>{!state.value.rows.length&&<p>Chưa có giao dịch điểm.</p>}{state.value.rows.map(t=><article className="account-address" key={t.id}><div className="address-copy"><b>{({EARN:'Tích điểm',REVOKE:'Thu hồi điểm',REDEEM:'Sử dụng điểm',ADJUST:'Điều chỉnh điểm'})[t.type]??t.type}</b><p>{date(t.createdAt)}{t.order?' · '+t.order.code:''}</p>{t.expiresAt&&<p className="account-muted">Hạn sử dụng: {date(t.expiresAt)}</p>}{t.note&&<p>{t.note}</p>}</div><div className="live-points-amount"><b>{t.points>0?'+':''}{t.points} điểm</b><small>Số dư giao dịch: {t.balanceAfter}</small></div></article>)}<Pagination page={page} total={state.value.total} onChange={setPage}/></>}
  </section></div>;

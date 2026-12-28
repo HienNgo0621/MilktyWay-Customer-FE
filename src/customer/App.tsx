@@ -1876,7 +1876,7 @@ function BranchDialog({
   const {branches,live}=useCatalog();
   const [query, setQuery] = useState("");
   const filtered = branches.filter((b) =>
-    `${b.name} ${b.area} ${b.address}`
+    `${b.name} ${b.area} ${b.address} ${b.phone??""} ${b.deliveryZones?.map(z=>z.name+" "+z.areaCode).join(" ")??""}`
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
@@ -1928,6 +1928,9 @@ function BranchDialog({
               <span className="branch-option-copy">
                 <b>{branch.name}</b>
                 <small>{branch.address}</small>
+                {live&&branch.phone&&<small>Điện thoại: {branch.phone}</small>}
+                {live&&branch.operatingHours&&<small>Giờ hoạt động: {branch.operatingHours}</small>}
+                {live&&!!branch.deliveryZones?.length&&<small>Khu vực giao hàng: {branch.deliveryZones.map(z=>z.name).join(", ")}</small>}
                 <em>
                   <span className="status-dot" />{" "}
                   {branch.open ? (live?"Đang nhận đơn online":"Đang phục vụ") : (live?"Tạm ngừng nhận đơn":"Tạm đóng cửa")}
