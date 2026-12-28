@@ -7,6 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
+    "test:customer": "node --test scripts/customer-order.test.mjs scripts/customer-auth.test.mjs scripts/customer-account.test.mjs scripts/customer-regression.test.mjs scripts/customer-integration.test.mjs",
+    "smoke:customer": "node scripts/backend-smoke.mjs",
     "sync:management": "node scripts/sync-management.mjs",
     "predev": "npm run sync:management",
     "prebuild": "npm run sync:management"

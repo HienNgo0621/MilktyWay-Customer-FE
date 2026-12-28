@@ -1,7 +1,9 @@
 // MilktyWay Backend /api/v1 — guest and authenticated quotes/orders.
 // This module never reads demo stores and never returns a fabricated success.
 export type Id = string;
-export type ApiBranch = {id:Id;code:string;name:string;address:string;isActive:boolean;acceptsOnline:boolean};
+export type ApiDeliveryZone = {id:Id;branchId:Id;name:string;areaCode:string;feeVnd:number;isActive:boolean};
+// Main BE returns these public fields; optional for older BE/dev fixtures.
+export type ApiBranch = {id:Id;code:string;name:string;address:string;isActive:boolean;acceptsOnline:boolean;phone?:string|null;operatingHours?:string;deliveryZones?:ApiDeliveryZone[]};
 export type Variant = {id:Id;sku:string;sizeCode:string;displayName:string;priceVnd:number|null;isAvailable:boolean};
 export type MenuValue = {optionValueId:Id;code:string;isDefault:boolean;priceVnd:number|null;isAvailable:boolean};
 export type ProductGroup = {optionGroupId:Id;code:string;isRequired:boolean;minSelect:number;maxSelect:number|null;maxQuantityPerValue:number;values:MenuValue[]};
@@ -12,10 +14,10 @@ export type Line = {variantId:Id;quantity:number;options:Selection[];note?:strin
 export type QuoteInput = {branchId:Id;channel:"ONLINE";lines:Line[]};
 export type QuoteLine = {status:"OK"|"INVALID";quantity:number;lineTotalVnd:number|null;priceChanged?:boolean;errors?:{code:string;message:string}[];snapshot?:{unitPriceVnd:number;variantId:Id;options:{optionValueId:Id;name:string;quantity:number}[]}|null};
 export type QuoteMember={customerId:string;name:string|null;tier:"BRONZE"|"SILVER"|"GOLD"|"VIP";points:number};
-export type Quote = {member?:QuoteMember|null;branchId:Id;channel:"ONLINE";isValid:boolean;lines:QuoteLine[];subtotalVnd:number;memberDiscountVnd:number;promotionDiscountVnd:number;shippingFeeVnd:number;totalVnd:number};
+export type Quote = {member?:QuoteMember|null;branchId:Id;channel:"ONLINE";isValid:boolean;lines:QuoteLine[];subtotalVnd:number;memberDiscountVnd:number;promotionDiscountVnd:number;manualDiscountVnd?:number;shippingFeeVnd:number;totalVnd:number};
 export type OrderInput = {branchId:Id;lines:Line[];recipient:{name:string;phone:string;address:string};note:string;paymentMethod:"COD"|"MOMO"|"BANK_TRANSFER";expectedTotalVnd:number};
 type BackendStatus = "AWAITING_PAYMENT"|"PENDING_CONFIRMATION"|"CONFIRMED"|"PREPARING"|"READY"|"DELIVERING"|"COMPLETED"|"CANCELLED";
-export type ServerOrder = {id:Id;code:string;branch:{id:Id;code:string;name:string};channel:"ONLINE";status:BackendStatus;paymentMethod:"COD"|"MOMO"|"BANK_TRANSFER";paymentStatus:"UNPAID"|"PAID"|"VOIDED"|"PARTIALLY_REFUNDED"|"REFUNDED";recipient:{name:string;phone:string;address:string}|null;note:string;items:{id:Id;productId:Id;variantId:Id;sku:string;productName:string;sizeCode:string;quantity:number;unitPriceVnd:number;options:{optionGroupCode:string;optionValueId:Id;name:string;quantity:number}[]}[];subtotalVnd:number;memberDiscountVnd:number;promotionDiscountVnd:number;shippingFeeVnd:number;totalVnd:number;createdAt:string;timeline:{toStatus:BackendStatus;at:string;note:string}[];canRequestCancel?:boolean;paymentAccessToken?:string;cancelRequest?:{id:Id;status:"PENDING"|"APPROVED"|"REJECTED";reason:string;createdAt:string}|null};
+export type ServerOrder = {id:Id;code:string;branch:{id:Id;code:string;name:string};channel:"ONLINE";status:BackendStatus;paymentMethod:"COD"|"MOMO"|"BANK_TRANSFER";paymentStatus:"UNPAID"|"PAID"|"VOIDED"|"PARTIALLY_REFUNDED"|"REFUNDED";recipient:{name:string;phone:string;address:string}|null;note:string;items:{id:Id;productId:Id;variantId:Id;sku:string;productName:string;sizeCode:string;quantity:number;unitPriceVnd:number;lineTotalVnd?:number;discountVnd?:number;options:{optionGroupCode:string;optionValueId:Id;name:string;quantity:number}[]}[];subtotalVnd:number;memberDiscountVnd:number;promotionDiscountVnd:number;manualDiscountVnd?:number;shippingFeeVnd:number;totalVnd:number;createdAt:string;timeline:{toStatus:BackendStatus;at:string;note:string}[];canRequestCancel?:boolean;paymentAccessToken?:string;cancelRequest?:{id:Id;status:"PENDING"|"APPROVED"|"REJECTED";reason:string;createdAt:string}|null};
 type Envelope<T> = {data:T;meta?:{page:number;pageSize:number;total:number}};
 export class ApiError extends Error {
   constructor(public status:number,public code:string,message:string,public details?:unknown,public requestId?:string) {super(message);this.name="ApiError";}
@@ -66,10 +68,12 @@ export function createLiveApi(baseInput:string|undefined,fetcher:typeof fetch=fe
 }
 export function validateQuote(q:Quote,input:QuoteInput) {
   if(q?.branchId!==input.branchId||q.channel!=="ONLINE"||!Array.isArray(q.lines)||q.lines.length!==input.lines.length||!Array.isArray(input.lines)||![q.subtotalVnd,q.memberDiscountVnd,q.promotionDiscountVnd,q.shippingFeeVnd,q.totalVnd].every(isMoney))throw Error("Báo giá Backend không đúng hợp đồng.");
+  // M01 is strictly POS-only; ONLINE must never carry a manual discount.
+  if(q.manualDiscountVnd!==undefined&&q.manualDiscountVnd!==0)throw Error("Báo giá online có giảm giá thủ công không hợp lệ.");
   return q;
 }
 export function quoteSignature(q:Quote) {
-  return JSON.stringify([q.member?.customerId??null,q.member?.tier??null,q.subtotalVnd,q.memberDiscountVnd,q.promotionDiscountVnd,q.shippingFeeVnd,q.totalVnd,q.lines.map(l=>[l.lineTotalVnd,l.snapshot?.unitPriceVnd,l.snapshot?.variantId,l.snapshot?.options])]);
+  return JSON.stringify([q.member?.customerId??null,q.member?.tier??null,q.subtotalVnd,q.memberDiscountVnd,q.promotionDiscountVnd,q.manualDiscountVnd??0,q.shippingFeeVnd,q.totalVnd,q.lines.map(l=>[l.lineTotalVnd,l.snapshot?.unitPriceVnd,l.snapshot?.variantId,l.snapshot?.options])]);
 }
 export function quoteProblem(q:Quote) {
   if(!q.isValid||q.lines.some(l=>l.status!=="OK"||!isMoney(l.snapshot?.unitPriceVnd)))return q.lines.flatMap(l=>l.errors??[]).map(e=>e.message).filter(Boolean).join(" · ")||"Có món/tùy chọn không còn hợp lệ. Vui lòng chỉnh sửa giỏ hàng.";
